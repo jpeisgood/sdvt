@@ -1,0 +1,12 @@
+# 학생 개인정보 (절대 업로드 금지)
+private/
+
+# 비밀 값
+.env
+.env.*
+*.local.json
+.claude/settings.local.json
+
+# 시스템 파일
+.DS_Store
+Thumbs.db

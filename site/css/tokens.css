@@ -1,0 +1,83 @@
+/* SDVT 디자인 토큰 — 색과 치수는 여기서만 정한다 (.claude/skills/sdvt-design 참고) */
+:root {
+  /* 팀 컬러 */
+  --team-blue: #1F4FD1;
+  --team-blue-600: #1A43B5;
+  --team-blue-deep: #0E2A6E;
+  --navy-950: #071433;
+  --navy-900: #0A1C4A;
+  --navy-800: #102A63;
+  --team-orange: #FF7A1A;
+  --orange-600: #E8620A;
+  --orange-100: rgba(255, 122, 26, 0.18);
+  --orange-soft: #F6A66A;
+
+  /* 선택 표시 전용 형광 */
+  --neon: #C6FF00;
+  --neon-glow: rgba(198, 255, 0, 0.55);
+
+  /* 코트 */
+  --court-floor: #E2803F;
+  --court-floor-dim: #C9702F;
+  --court-free: #2459A8;
+  --court-free-dim: #1E4C91;
+  --court-line: #FFFFFF;
+  --net: #14161C;
+
+  /* 결과 */
+  --ok: #2BC46A;
+  --ok-soft: rgba(43, 196, 106, 0.15);
+  --miss: #F43F5E;
+  --miss-soft: rgba(244, 63, 94, 0.16);
+  --hit: #F5B700;
+  --hit-soft: rgba(245, 183, 0, 0.16);
+
+  /* 글자와 바탕: 체육관 조명이 꺼진 뒤의 코트처럼 어두운 네이비 */
+  --ink: #F1F5FB;
+  --ink-2: #C9D3E3;
+  --ink-3: #8F9CB5;
+  --ink-4: #5F6D88;
+  --surface: #0A1731;
+  --surface-2: #172A4E;
+  --card: #102140;
+  --card-2: #162B50;
+  --hairline: rgba(255, 255, 255, 0.08);
+  --hairline-2: rgba(255, 255, 255, 0.15);
+  --accent-blue: #86A6FF;   /* 어두운 바탕 위의 파랑 글자·아이콘 */
+  --series-blue: #6C8FFF;   /* 그래프 */
+
+  /* 모양 */
+  --radius-xs: 8px;
+  --radius-s: 12px;
+  --radius: 16px;
+  --radius-l: 24px;
+  --shadow-1: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 14px 30px -20px rgba(0, 0, 0, 0.7);
+  --shadow-2: 0 26px 60px -24px rgba(0, 0, 0, 0.78);
+  --shadow-sheet: 0 -12px 40px -16px rgba(0, 0, 0, 0.65);
+
+  /* 움직임 */
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-press: 120ms;
+  --dur-ui: 250ms;
+  --dur-page: 460ms;
+
+  /* 글꼴 */
+  --font-ko: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', system-ui, sans-serif;
+  --font-sport: 'Oswald', 'Pretendard Variable', Pretendard, sans-serif;
+
+  /* 레이아웃 */
+  --sidebar-w: 252px;
+  --rail-w: 84px;
+  --topbar-h: 56px;
+  --page-pad: 16px;
+  --content-max: 1180px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (min-width: 768px) {
+  :root { --page-pad: 28px; }
+}
+@media (min-width: 1280px) {
+  :root { --page-pad: 40px; }
+}

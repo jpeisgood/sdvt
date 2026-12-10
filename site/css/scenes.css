@@ -1,0 +1,612 @@
+/* =========================================================
+   시네마틱 장면 (A 브랜드 화면: 홈 표지, 락커룸)
+   - 어두운 네이비 공간 + 주황 포인트 + 큰 글씨
+   - 움직임은 transform/opacity만 쓴다
+   ========================================================= */
+
+.cover {
+  --cover-pad: clamp(18px, 6vw, 110px);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: #fff;
+  background: linear-gradient(180deg, #12294E 0%, #0C1C3A 62%, #0A1731 100%);
+}
+.cover__bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(900px 620px at 72% 46%, rgba(70, 120, 210, 0.36), transparent 66%),
+    radial-gradient(700px 520px at 6% 104%, rgba(255, 122, 26, 0.12), transparent 62%),
+    linear-gradient(90deg, rgba(4, 10, 24, 0.6), transparent 34%, transparent 70%, rgba(4, 10, 24, 0.5));
+}
+.cover__bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.022) 0 1px, transparent 1px 170px);
+}
+
+/* 맨 위 줄: SDVT ─ SEONGDEOK VOLLEYBALL TEAM */
+.cover-bar {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 var(--cover-pad);
+  padding: 26px 0 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+.cover-bar__brand {
+  font-weight: 900;
+  font-style: italic;
+  font-size: clamp(26px, 3vw, 40px);
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+.cover-bar__team {
+  font-family: var(--font-sport);
+  font-weight: 500;
+  font-size: 11.5px;
+  letter-spacing: 0.34em;
+  color: rgba(255, 255, 255, 0.66);
+  text-align: right;
+}
+
+/* 왼쪽 아래 제목 */
+.cover-cap { min-width: 0; animation: riseIn 900ms var(--ease) both 380ms; }
+.cover-cap__kicker {
+  font-family: var(--font-sport);
+  font-weight: 500;
+  font-size: 13px;
+  letter-spacing: 0.42em;
+  color: var(--team-orange);
+}
+.cover-cap__title {
+  margin-top: 6px;
+  font-weight: 900;
+  font-size: clamp(48px, 8vw, 118px);
+  line-height: 1.06;
+  letter-spacing: -0.045em;
+}
+.cover-cap__sub { margin-top: 10px; font-size: clamp(16px, 1.6vw, 21px); color: rgba(255, 255, 255, 0.82); }
+
+.cover__foot {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px 24px;
+  padding: 0 var(--cover-pad) clamp(26px, 6vh, 64px);
+}
+
+/* 바로 입장 → */
+.cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  padding: 0 30px;
+  border-radius: 999px;
+  border: 2px solid #F08A3E;
+  background: rgba(10, 26, 54, 0.86);
+  color: #fff;
+  font-weight: 700;
+  font-size: 16px;
+  white-space: nowrap;
+  box-shadow: 0 0 0 5px rgba(240, 138, 62, 0.12), 0 14px 34px -14px rgba(240, 138, 62, 0.55);
+  transition: transform var(--dur-press) var(--ease), background var(--dur-ui) var(--ease), box-shadow var(--dur-ui) var(--ease);
+  animation: riseIn 900ms var(--ease) both 560ms;
+}
+.cta:hover { background: rgba(240, 138, 62, 0.18); box-shadow: 0 0 0 6px rgba(240, 138, 62, 0.2), 0 16px 40px -14px rgba(240, 138, 62, 0.75); }
+.cta:active { transform: scale(0.97); }
+.cta__arrow { font-size: 18px; transition: transform var(--dur-ui) var(--ease); }
+.cta:hover .cta__arrow { transform: translateX(4px); }
+
+@keyframes riseIn {
+  from { opacity: 0; transform: translate3d(0, 26px, 0); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes logoIn {
+  from { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.9); }
+  to { opacity: 1; transform: none; }
+}
+
+/* =========================================================
+   홈 표지: ONE TEAM. ONE COURT. + 3D 코트 + 팀 로고
+   ========================================================= */
+.cover--home {
+  min-height: max(640px, 100dvh);
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+}
+.cover__art { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+/* 아래쪽은 본문 바탕색으로 서서히 어두워져 제목이 잘 읽히고 본문과 이어진다 */
+.cover--home::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 44%;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(10, 23, 49, 0) 0%, rgba(10, 23, 49, 0.72) 58%, var(--surface) 100%);
+}
+
+.court3d {
+  position: absolute;
+  right: -9%;
+  top: 16%;
+  width: 76%;
+  perspective: 1700px;
+  perspective-origin: 40% 0%;
+  animation: fadeIn 1200ms var(--ease) both 100ms;
+}
+.court3d__plane {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 22 / 13;
+  transform-style: preserve-3d;
+  transform: rotateX(60deg) rotateZ(-36deg);
+  box-shadow: 0 70px 120px -30px rgba(0, 0, 0, 0.7);
+  animation: courtIn 1400ms var(--ease) both 100ms;
+}
+.court3d__svg { display: block; width: 100%; height: 100%; }
+/* 주의: 입체(preserve-3d) 요소에 opacity를 애니메이션하면 크롬이 납작하게 그려 네트가 사라진다.
+   투명도는 바깥 .court3d에서, 여기서는 transform만 움직인다. */
+@keyframes courtIn {
+  from { transform: rotateX(60deg) rotateZ(-36deg) translate3d(14%, -10%, 0); }
+  to { transform: rotateX(60deg) rotateZ(-36deg); }
+}
+/* 네트: 코트 바닥에서 세워 올린다 (너비 = 네트 높이 2.24m) */
+.court3d__net {
+  position: absolute;
+  left: 50%;
+  top: 7.7%;
+  height: 84.6%;
+  width: 10.2%;
+  transform-origin: 0 50%;
+  transform: rotateY(-90deg);
+}
+.court3d__mesh {
+  position: absolute;
+  left: 52%;
+  right: 0;
+  top: 8%;
+  bottom: 8%;
+  border-right: 5px solid #F4F1EA;
+  background:
+    repeating-linear-gradient(0deg, rgba(236, 236, 236, 0.38) 0 1.5px, transparent 1.5px 9px),
+    repeating-linear-gradient(90deg, rgba(236, 236, 236, 0.38) 0 1.5px, transparent 1.5px 9px);
+}
+.court3d__post {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 5px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #8E98A8, #E8ECF2);
+}
+.court3d__post--a { top: 0; }
+.court3d__post--b { bottom: 0; }
+
+/* 코트 앞쪽 진영에 세워 둔 팀 로고 (뒤로 네트가 보이게) */
+.cover__emblem {
+  position: absolute;
+  right: 25%;
+  top: 44%;
+  width: clamp(190px, 19vw, 300px);
+  animation: logoIn 1000ms var(--ease) both 520ms;
+}
+.cover__emblem-shadow {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: -7%;
+  height: 22%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.55), transparent);
+}
+.cover__logo {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 30px rgba(255, 122, 26, 0.24));
+}
+
+.cover__lead {
+  position: relative;
+  z-index: 2;
+  align-self: start;
+  max-width: min(62%, 760px);
+  padding: clamp(28px, 8vh, 96px) var(--cover-pad) 24px;
+}
+.slogan {
+  display: grid;
+  font-weight: 900;
+  font-size: clamp(46px, 7vw, 118px);
+  line-height: 0.98;
+  letter-spacing: -0.05em;
+}
+.slogan__a { color: #F5F0E8; text-shadow: 0 12px 40px rgba(0, 0, 0, 0.35); animation: riseIn 900ms var(--ease) both 160ms; }
+.slogan__b {
+  width: fit-content;
+  padding-bottom: 0.06em;
+  color: transparent;
+  background: linear-gradient(90deg, #F8B984, #EF8D46 58%, #E3742C);
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: riseIn 900ms var(--ease) both 280ms;
+}
+.cover__team {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  margin-top: 24px;
+  font-size: clamp(16px, 1.5vw, 20px);
+  animation: riseIn 900ms var(--ease) both 400ms;
+}
+.cover__team b { font-weight: 800; }
+.cover__team .num { font-size: 0.82em; letter-spacing: 0.32em; color: var(--team-orange); }
+.cover__facts {
+  margin-top: 8px;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.62);
+  animation: riseIn 900ms var(--ease) both 480ms;
+}
+.cover__facts b { color: #fff; font-size: 1.15em; }
+
+@media (max-width: 767px) {
+  .cover--home { min-height: max(620px, calc(100dvh - var(--topbar-h) - var(--safe-top))); }
+  .court3d { right: -46%; top: 37%; width: 150%; }
+  .cover__emblem { right: auto; left: 9%; top: 43%; width: 52%; }
+  .cover__lead { max-width: none; padding-top: 26px; }
+  .slogan { font-size: clamp(40px, 12.4vw, 64px); }
+  .cover__team { margin-top: 16px; }
+}
+@media (min-width: 768px) and (max-width: 1099px) {
+  .court3d { right: -20%; top: 26%; width: 96%; }
+  .cover__emblem { right: 31%; top: 49%; width: clamp(170px, 24vw, 240px); }
+  .cover__lead { max-width: 70%; }
+}
+
+/* 홈 본문 */
+.home__wrap { padding-top: 36px; }
+#home-main:focus, #roster:focus { outline: none; }
+
+/* =========================================================
+   락커룸: 천장 조명, 주황 띠, 나무 락커 17칸, 가운데 팀 로고, 벤치, 윤나는 바닥
+   (방 전체를 1600×820 비율로 그리고, 좁은 화면에서는 옆으로 밀어서 본다)
+   ========================================================= */
+.cover--locker { background: #08142B; }
+.cover--locker .cover-bar { padding-bottom: 16px; }
+
+.lr__scroller {
+  position: relative;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.lr__scroller::-webkit-scrollbar { display: none; }
+.lr__room {
+  position: relative;
+  width: max(100%, 1040px); /* 휴대폰: 락커 한 칸 약 52px, 이름표 글씨 약 10px */
+  aspect-ratio: 1600 / 820;
+  container-type: inline-size;
+  animation: roomIn 700ms var(--ease) both;
+}
+@media (min-width: 768px) {
+  .lr__room { width: max(100%, 900px); }
+}
+@keyframes roomIn { from { opacity: 0; } to { opacity: 1; } }
+.lr__geo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* 천장 조명 */
+.lr__lights { position: absolute; inset: 0; pointer-events: none; }
+.lr__light {
+  position: absolute;
+  height: 0.9%;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 236, 205, 0), #FFF0D8 12%, #FFF9EF 50%, #FFF0D8 88%, rgba(255, 236, 205, 0));
+  box-shadow: 0 0 18px 5px rgba(255, 214, 160, 0.42), 0 0 64px 14px rgba(255, 190, 120, 0.16);
+  opacity: 0;
+  animation: lightOn 1300ms ease-out both;
+  animation-delay: calc(220ms + var(--i) * 90ms);
+}
+@keyframes lightOn {
+  0% { opacity: 0; }
+  8% { opacity: 0.85; }
+  13% { opacity: 0.15; }
+  21% { opacity: 1; }
+  27% { opacity: 0.45; }
+  36%, 100% { opacity: 1; }
+}
+.lr__vent {
+  position: absolute;
+  top: 11.2%;
+  width: 6.2%;
+  height: 2.1%;
+  transform: translateX(-50%);
+  border: 2px solid #2A3A5B;
+  border-radius: 2px;
+  background: repeating-linear-gradient(90deg, #050B18 0 3px, #1A2844 3px 6px);
+  opacity: 0.9;
+}
+
+/* 락커 줄 */
+.lr__lockers {
+  position: absolute;
+  left: 2%;
+  right: 2%;
+  top: 32.5%;
+  height: 21.5%;
+  display: grid;
+  justify-content: center;
+  column-gap: 0.2%;
+}
+.lr-locker {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100%;
+  min-width: 0;
+  padding: 7% 7% 0;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #A6662D 0%, #D69D61 14%, #EAB87D 50%, #D69D61 86%, #A6662D 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 236, 204, 0.5), 0 18px 24px -16px rgba(0, 0, 0, 0.85);
+  transition: transform var(--dur-press) var(--ease), box-shadow var(--dur-ui) var(--ease);
+  animation: lockerRise 800ms var(--ease) both;
+  animation-delay: calc(140ms + var(--i) * 45ms);
+}
+@keyframes lockerRise { from { opacity: 0; transform: translate3d(0, 8%, 0); } to { opacity: 1; transform: none; } }
+.lr-locker:active { transform: scale(0.97); }
+.lr-locker:focus-visible { outline: 3px solid var(--team-orange); outline-offset: 2px; border-radius: 4px; }
+.lr-locker.is-selected { box-shadow: 0 0 0 3px var(--neon), 0 0 22px var(--neon-glow), 0 18px 24px -16px rgba(0, 0, 0, 0.85); }
+
+.lr-locker__box {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 2px;
+  background: radial-gradient(125% 60% at 50% 0%, #FFE9C4 0%, #F8C27F 30%, #DD924C 64%, #B5692F 100%);
+  box-shadow:
+    inset 0 10px 14px -8px rgba(80, 35, 5, 0.7),
+    inset 7px 0 10px -7px rgba(80, 35, 5, 0.55),
+    inset -7px 0 10px -7px rgba(80, 35, 5, 0.55),
+    inset 0 -6px 10px -6px rgba(80, 35, 5, 0.6);
+}
+.lr-locker__led {
+  position: absolute;
+  top: 0;
+  left: 10%;
+  right: 10%;
+  height: 2.4%;
+  background: #FFF6E2;
+  box-shadow: 0 0 10px 3px rgba(255, 226, 170, 0.85);
+}
+.lr-locker__hang {
+  position: absolute;
+  left: -4%;
+  right: -4%;
+  top: 5%;
+  display: grid;
+  justify-items: center;
+  transform-origin: 50% 0;
+  animation: jerseyHang 1100ms var(--ease) both;
+  animation-delay: calc(520ms + var(--i) * 55ms);
+}
+.lr-locker__hanger { width: 62%; height: auto; display: block; }
+.lr-locker__hang .jersey {
+  width: 100%;
+  height: auto;
+  margin-top: -16%;
+  filter: drop-shadow(0 6px 6px rgba(70, 30, 5, 0.45));
+  transition: transform 300ms var(--ease);
+}
+.lr-locker:hover .lr-locker__hang .jersey { transform: translate3d(0, -3%, 0); }
+@keyframes jerseyHang {
+  0% { opacity: 0; transform: translate3d(0, -16%, 0) rotate(-7deg); }
+  45% { opacity: 1; transform: translate3d(0, 0, 0) rotate(4deg); }
+  72% { transform: rotate(-2deg); }
+  100% { opacity: 1; transform: none; }
+}
+/* 들어올 때 락커 안 조명이 왼쪽부터 차례로 켜진다 */
+.lr-locker__dark {
+  position: absolute;
+  inset: 0;
+  background: #120B05;
+  opacity: 0.85;
+  pointer-events: none;
+  animation: lockerLight 700ms var(--ease) both;
+  animation-delay: calc(420ms + var(--i) * 55ms);
+}
+@keyframes lockerLight { to { opacity: 0; } }
+.lr-locker__plate {
+  display: block;
+  margin: 7% -3% 9%;
+  padding: 3% 2%;
+  border-radius: 2px;
+  background: #0D1C3B;
+  border: 1px solid rgba(255, 140, 60, 0.55);
+  color: #fff;
+  text-align: center;
+  font-weight: 700;
+  font-size: clamp(9px, 0.92cqi, 15px);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 가운데 팀 로고 + 주황 조명 막대 */
+.lr__emblem { position: relative; display: grid; justify-items: center; align-content: start; padding-top: 4%; }
+.lr__emblem-logo {
+  width: 96%;
+  height: auto;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 22px rgba(255, 122, 26, 0.35));
+  animation: logoIn 900ms var(--ease) both 900ms;
+}
+.lr__emblem-bar {
+  position: absolute;
+  left: -8%;
+  right: -8%;
+  top: 70%;
+  height: 3%;
+  border-radius: 999px;
+  background: #FF7A1A;
+  box-shadow: 0 0 14px 3px rgba(255, 122, 26, 0.75), 0 0 40px 8px rgba(255, 122, 26, 0.3);
+  animation: barOn 900ms var(--ease) both 1150ms;
+}
+@keyframes barOn { from { opacity: 0; transform: scaleX(0.3); } to { opacity: 1; transform: none; } }
+
+/* 벤치 */
+.lr__bench { position: absolute; left: 4%; right: 4%; top: 55%; height: 10.6%; pointer-events: none; }
+.lr__bench-top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 26%;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #F2C892 0%, #D49758 45%, #A86A31 100%);
+  box-shadow: 0 10px 18px -8px rgba(0, 0, 0, 0.75);
+}
+.lr__bench-legs {
+  position: absolute;
+  left: 1%;
+  right: 1%;
+  top: 26%;
+  bottom: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 4.4%, #8C5728 4.4% 5.2%);
+  opacity: 0.9;
+}
+
+/* 윤나는 바닥 */
+.lr__floor { position: absolute; left: 0; right: 0; top: 65.9%; bottom: 0; overflow: hidden; pointer-events: none; }
+.lr__reflect {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  top: 0;
+  height: 75%;
+  background:
+    radial-gradient(60% 90% at 50% 0%, rgba(255, 196, 130, 0.14), transparent 70%),
+    repeating-linear-gradient(90deg, rgba(255, 190, 120, 0.13) 0 3.6%, transparent 3.6% 5%);
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.95), transparent);
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.95), transparent);
+  filter: blur(2px);
+}
+.lr__floor-logo {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  width: 22%;
+  height: auto;
+  transform: translateX(-50%) perspective(500px) rotateX(55deg);
+  opacity: 0.2;
+  filter: blur(0.6px) saturate(0.85);
+}
+.lr__empty {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  border-radius: 12px;
+  color: #fff;
+  background: rgba(5, 12, 28, 0.72);
+  font-weight: 600;
+}
+
+.lr__hint {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 96px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(5, 12, 28, 0.66);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.lr__foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  flex-wrap: nowrap;
+  padding-bottom: clamp(18px, 3.6vw, 48px);
+  pointer-events: none;
+}
+.lr__foot > * { pointer-events: auto; }
+.lr__foot .cover-cap { pointer-events: none; }
+.lr__foot .cover-cap__title { font-size: clamp(44px, 6.4vw, 104px); }
+@media (max-width: 767px) {
+  .lr__foot { gap: 12px; }
+  .lr__foot .cta { min-height: 50px; padding: 0 18px; font-size: 15px; }
+  .lr__foot .cover-cap__sub { font-size: 14.5px; }
+}
+
+/* 선수 명단 (표지 아래) */
+.roster { padding-top: 40px; }
+.roster__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px 20px;
+  margin-bottom: 18px;
+}
+.roster__title { margin: 4px 0; font-size: clamp(24px, 3vw, 32px); font-weight: 850; letter-spacing: -0.02em; line-height: 1.25; }
+.roster__tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.roster__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.roster-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px 10px 10px;
+  border-radius: 16px;
+  text-align: left;
+  background: var(--card);
+  border: 1px solid var(--hairline);
+  transition: transform var(--dur-press) var(--ease), border-color var(--dur-ui) var(--ease), background var(--dur-ui) var(--ease);
+}
+.roster-card:hover { border-color: rgba(255, 122, 26, 0.45); background: var(--card-2); }
+.roster-card:active { transform: scale(0.98); }
+.roster-card__jersey { flex: none; width: 58px; display: grid; place-items: center; }
+.roster-card__text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.roster-card__name { display: flex; align-items: baseline; gap: 8px; font-size: 16.5px; font-weight: 800; }
+.roster-card__name .num { min-width: 24px; font-size: 18px; color: var(--team-orange); }
+.roster-card__meta { font-size: 13px; color: var(--ink-3); }
+.roster-card__go { flex: none; color: var(--ink-4); }
+@media (max-width: 767px) {
+  .roster__grid { grid-template-columns: 1fr 1fr; }
+  .roster-card { flex-direction: column; gap: 6px; padding: 12px 8px; text-align: center; }
+  .roster-card__name { justify-content: center; }
+  .roster-card__go { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .court3d__plane { animation: none; }
+  .lr-locker__dark { display: none; }
+  .lr__light { opacity: 1; }
+}

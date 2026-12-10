@@ -1,0 +1,96 @@
+# =====================================================================
+# SDVT 매일 자동 백업 (GitHub Actions)
+#
+# ⚠️ 이 파일은 "비공개(Private) 백업 저장소"에서만 쓰세요.
+#    백업에는 학생 기록이 들어 있으므로 사이트 저장소(공개)에 두면 안 됩니다.
+#
+# 설치 (README의 6단계):
+#   1. GitHub에서 비공개 저장소를 하나 만든다 (예: sdvt-backup, Private 선택).
+#   2. 그 저장소의 Settings > Secrets and variables > Actions > New repository secret
+#      이름: SUPABASE_DB_URL
+#      값:   Supabase > Connect > "Session pooler" 연결 주소 (비밀번호 칸을 실제 DB 비밀번호로 바꾼 것)
+#   3. 이 파일을 그 저장소의 .github/workflows/sdvt-backup.yml 로 올린다.
+#   4. Actions 탭 > "SDVT 매일 백업" > Run workflow 로 한 번 실행해 초록 체크가 뜨는지 본다.
+#
+# 매일 새벽 3시(한국 시간)에 backups/날짜/ 폴더에 세 파일이 쌓입니다.
+#   public-data.sql.gz   팀 기록 전부 (선수, 출석, 서브, 초대코드, 변경 기록)
+#   accounts.sql.gz      로그인 계정 (auth.users, auth.identities)
+#   schema.sql.gz        표 구조 (복구할 때 참고용)
+# 사진 파일(Storage)은 여기 포함되지 않습니다. 사진은 따로 내려받아 보관하세요.
+# =====================================================================
+name: SDVT 매일 백업
+
+on:
+  schedule:
+    - cron: '0 18 * * *' # UTC 18:00 = 한국 시간 새벽 3시
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sdvt-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - name: 저장소 가져오기
+        uses: actions/checkout@v4
+
+      - name: 연결 주소 확인
+        run: |
+          if [ -z "$DB_URL" ]; then
+            echo "::error::SUPABASE_DB_URL 비밀 값이 없습니다. README 6단계를 확인하세요."
+            exit 1
+          fi
+
+      - name: PostgreSQL 도구 설치 (데이터베이스와 같은 버전)
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client
+          MAJOR=$(psql "$DB_URL" -tAX -c "select current_setting('server_version_num')::int / 10000")
+          echo "데이터베이스 버전: $MAJOR"
+          sudo apt-get install -y "postgresql-client-$MAJOR"
+          echo "PGBIN=/usr/lib/postgresql/$MAJOR/bin" >> "$GITHUB_ENV"
+
+      - name: 백업 만들기
+        run: |
+          set -euo pipefail
+          DAY=$(TZ=Asia/Seoul date +%F)
+          DIR="backups/$DAY"
+          mkdir -p "$DIR"
+          COMMON="--no-owner --no-privileges"
+          # 데이터는 INSERT 문으로 저장한다 → 복구할 때 Supabase SQL Editor에 붙여 넣기만 하면 된다
+          DATA="--data-only --column-inserts --rows-per-insert=200"
+          "$PGBIN/pg_dump" "$DB_URL" $COMMON $DATA --schema=public --file "$DIR/public-data.sql"
+          "$PGBIN/pg_dump" "$DB_URL" $COMMON $DATA --table=auth.users --table=auth.identities --file "$DIR/accounts.sql"
+          "$PGBIN/pg_dump" "$DB_URL" $COMMON --schema-only --schema=public --file "$DIR/schema.sql"
+          # 복구할 때 가입 확인·기록 남기기 같은 자동 동작이 다시 돌지 않게 한다
+          for f in "$DIR/public-data.sql" "$DIR/accounts.sql"; do
+            { echo 'SET session_replication_role = replica;'; cat "$f"; echo 'SET session_replication_role = origin;'; } > "$f.tmp"
+            mv "$f.tmp" "$f"
+          done
+          # 너무 작으면(빈 파일 등) 실패로 본다
+          test "$(wc -c < "$DIR/public-data.sql")" -gt 1000
+          gzip -9f "$DIR"/*.sql
+          ls -la "$DIR"
+          echo "DAY=$DAY" >> "$GITHUB_ENV"
+
+      - name: 저장소에 올리기
+        run: |
+          git config user.name "sdvt-backup"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backups
+          if git diff --cached --quiet; then
+            echo "바뀐 내용이 없어요."
+          else
+            git commit -m "백업 $DAY"
+            git push
+          fi
