@@ -88,7 +88,7 @@ export function Empty({ icon = 'ball', title, text, children }) {
 }
 
 /** 아래(휴대폰) 또는 오른쪽(PC)에서 열리는 시트 */
-export function Sheet({ title, onClose, children, footer, labelledBy }) {
+export function Sheet({ title, onClose, children, footer, labelledBy, wide }) {
   const ref = useRef(null);
   useEffect(() => {
     const prev = document.activeElement;
@@ -105,7 +105,7 @@ export function Sheet({ title, onClose, children, footer, labelledBy }) {
   }, []);
   return html`<div class="sheet-root">
     <div class="sheet-backdrop" onClick=${onClose}></div>
-    <section class="sheet" role="dialog" aria-modal="true" aria-label=${labelledBy ? undefined : title} tabindex="-1" ref=${ref}>
+    <section class=${cx('sheet', wide && 'sheet--wide')} role="dialog" aria-modal="true" aria-label=${labelledBy ? undefined : title} tabindex="-1" ref=${ref}>
       <div class="sheet__grab"></div>
       <div class="sheet__head">
         <h2 class="sheet__title">${title}</h2>

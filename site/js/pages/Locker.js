@@ -11,6 +11,7 @@ import { classLabel, currentSchoolYear, fmtDot, schoolGrade, todayKST } from '..
 import { navigate, back, onLinkClick } from '../lib/router.js';
 import { POSITIONS, CONFIG } from '../config.js';
 import { shrinkImage } from '../lib/util.js';
+import { TaggedPhotos } from './Photos.js';
 
 function Hanger() {
   return html`<svg class="lr-locker__hanger" viewBox="0 0 120 40" aria-hidden="true">
@@ -257,6 +258,8 @@ function Profile({ player, serves, admin, onEdit }) {
           </a>`
         : html`<p class="muted small">아직 서브 기록이 없어요.</p>`}
     </div>
+
+    <${TaggedPhotos} player=${player} />
 
     ${admin
       ? html`<div class="profile__admin">

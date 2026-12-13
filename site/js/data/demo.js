@@ -166,6 +166,101 @@ const DEMO_MEMBERS = [
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// ---------------------------------------------------------------------------
+// 피드백존·포토존 샘플 (샘플 기록 자료에서만. 실제 명단에는 가짜 글을 만들지 않는다)
+// ---------------------------------------------------------------------------
+const SAMPLE_PHOTO_ART = [
+  ['#1F4FD1', '#0E2A6E', '서브 연습'],
+  ['#E2803F', '#B85A1F', '리시브 훈련'],
+  ['#2459A8', '#0E2A6E', '친선경기'],
+  ['#16A34A', '#0F5C2E', '단체 사진'],
+  ['#FF7A1A', '#C2410C', '블로킹'],
+  ['#0E2A6E', '#1F4FD1', '스트레칭'],
+  ['#475569', '#0F172A', '체육관'],
+];
+
+function samplePhotoSvg(i) {
+  const [a, b, label] = SAMPLE_PHOTO_ART[i % SAMPLE_PHOTO_ART.length];
+  const wide = i % 3 !== 1;
+  const w = wide ? 1600 : 1200;
+  const h = wide ? 1200 : 1600;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>
+<rect width="100%" height="100%" fill="url(#g)"/>
+<g fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="10"><rect x="${w * 0.2}" y="${h * 0.18}" width="${w * 0.6}" height="${h * 0.64}"/><line x1="${w * 0.2}" y1="${h * 0.5}" x2="${w * 0.8}" y2="${h * 0.5}" stroke-width="18"/></g>
+<circle cx="${w * 0.66}" cy="${h * 0.34}" r="${Math.min(w, h) * 0.08}" fill="#fff" fill-opacity=".9"/>
+<text x="50%" y="${h * 0.12}" text-anchor="middle" font-family="sans-serif" font-size="${Math.round(w * 0.05)}" font-weight="700" fill="#fff">샘플 사진 · ${label}</text>
+</svg>`;
+  return { url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, width: w, height: h, label };
+}
+
+function generateSampleFeed(players, today = todayKST()) {
+  const rand = mulberry32(20251214);
+  const pick = (list) => list[Math.floor(rand() * list.length)];
+  // 샘플 선수 계정 (선수 학생 계정은 5번 선수와 연결)
+  const people = [
+    ...DEMO_MEMBERS.map((m) => ({ id: m.id, display_name: m.display_name, player_id: m.role === 'member' ? players.find((p) => p.number === 5)?.id || null : null, role: m.role })),
+    ...players
+      .filter((p) => p.number !== 5)
+      .slice(0, 8)
+      .map((p, i) => ({ id: `sample-user-${i + 1}`, display_name: p.name, player_id: p.id, role: 'member' })),
+  ];
+  const students = people.filter((m) => m.player_id);
+  const GOOD = ['리시브할 때 발이 먼저 나갔다', '서브 목적타가 6번 중 4번 들어갔다', '토스를 높게 올려서 공격수가 편했다', '콜을 크게 했다', '블로킹 손 모양이 좋아졌다'];
+  const IMPROVE = ['토스가 네트에 너무 붙었다', '긴 서브에 뒤로 물러나는 게 늦었다', '스파이크 타이밍이 빨랐다', '디그 후 자리 복귀가 늦었다', '서브 토스가 흔들렸다'];
+  const NEXT = ['다음엔 무릎을 더 낮추기', '서브 루틴 3번 지키기', '공격 들어가기 전에 세터 보기', '리시브 후 바로 다음 자리로', '토스 높이 일정하게'];
+  const logs = [];
+  const comments = [];
+  for (let d = 0; d < 6; d += 1) {
+    const date = addDays(today, -d * 2);
+    const writers = students.slice(0).sort(() => rand() - 0.5).slice(0, 2 + Math.floor(rand() * 2));
+    writers.forEach((w, k) => {
+      const at = kstIso(date, 19, 10 + k * 7);
+      const id = uuid();
+      logs.push({
+        id, author_id: w.id, practice_date: date,
+        good: pick(GOOD), improve: pick(IMPROVE), next_goal: pick(NEXT),
+        note: rand() < 0.3 ? '오늘은 다 같이 마지막까지 집중했다!' : null,
+        edited_at: null, created_at: at, updated_at: at, deleted_at: null, deleted_by: null,
+      });
+      if (rand() < 0.6) {
+        const c = kstIso(date, 20, 5 + k);
+        comments.push({ id: uuid(), log_id: id, photo_id: null, author_id: 'demo-admin', body: pick(['좋아요! 다음 훈련에서 같이 확인해 봐요.', '발 먼저! 잘 기억했네요.', '목표 좋아요 👍']), edited_at: null, created_at: c, updated_at: c, deleted_at: null, deleted_by: null });
+      }
+    });
+  }
+  const albumAt = kstIso(addDays(today, -6), 18, 0);
+  const albums = [
+    { id: 'sample-album-1', title: '12월 친선경기', album_date: addDays(today, -6), created_by: 'demo-admin', created_at: albumAt, updated_at: albumAt, deleted_at: null, deleted_by: null },
+    { id: 'sample-album-2', title: '겨울 훈련', album_date: null, created_by: 'sample-user-1', created_at: albumAt, updated_at: albumAt, deleted_at: null, deleted_by: null },
+  ];
+  const photos = [];
+  const urls = {};
+  for (let i = 0; i < 7; i += 1) {
+    const art = samplePhotoSvg(i);
+    const date = addDays(today, -[0, 0, 2, 6, 6, 9, 13][i]);
+    const at = kstIso(date, 18, 30 + i);
+    const path = `sample/${i + 1}.svg`;
+    urls[path] = art.url;
+    const tagged = players.slice(i, i + 2 + (i % 3)).map((p) => p.id);
+    photos.push({
+      id: `sample-photo-${i + 1}`, path, width: art.width, height: art.height, size_bytes: 240000, taken_date: date,
+      album_id: i === 3 || i === 4 ? 'sample-album-1' : i === 5 ? 'sample-album-2' : null,
+      caption: i % 2 ? `${art.label} (샘플)` : null, player_ids: tagged,
+      starred: i < 4, starred_at: i < 4 ? at : null,
+      uploaded_by: i % 2 ? 'demo-admin' : pick(students).id,
+      created_at: at, updated_at: at, deleted_at: null, deleted_by: null,
+    });
+  }
+  const likes = [];
+  photos.forEach((ph) => {
+    people.forEach((m) => { if (rand() < 0.35) likes.push({ photo_id: ph.id, user_id: m.id, created_at: ph.created_at }); });
+  });
+  const pc = kstIso(today, 19, 40);
+  comments.push({ id: uuid(), log_id: null, photo_id: 'sample-photo-1', author_id: students[0]?.id || 'demo-member', body: '이 날 진짜 재밌었다 ㅎㅎ', edited_at: null, created_at: pc, updated_at: pc, deleted_at: null, deleted_by: null });
+  return { logs, comments, albums, photos, likes, people, urls };
+}
+
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])$/;
 const ROSTER_URL = new URL('../../../private/roster-2026.json', import.meta.url).href;
 
@@ -213,6 +308,7 @@ export function createDemoBackend() {
     { code: 'REC7K2Q9', role: 'recorder', max_uses: 2, used_count: 0, expires_at: null, active: true, note: '기록 담당 (미리보기)', created_at: '2026-03-02T08:05:00Z' },
   ];
   let rosterPromise = null;
+  const photoUrls = new Map(); // 미리보기에서 올린 사진·샘플 사진 주소 (새로고침하면 사라짐)
   const roster = () => {
     if (!rosterPromise) rosterPromise = loadLocalRoster();
     return rosterPromise;
@@ -236,9 +332,33 @@ export function createDemoBackend() {
       const hasRoster = Boolean(players && players.length);
       const use = dataset === 'sample' || !hasRoster ? 'sample' : 'roster';
       if (use === 'roster') {
-        return { dataset: 'roster', hasRoster, players: players.map((p) => ({ ...p })), attendance: [], serves: [] };
+        return { dataset: 'roster', hasRoster, players: players.map((p) => ({ ...p })), attendance: [], serves: [], matches: [], plays: [] };
       }
-      return { dataset: 'sample', hasRoster, ...generateSampleData() };
+      return { dataset: 'sample', hasRoster, matches: [], plays: [], ...generateSampleData() };
+    },
+
+    /** 피드백존·포토존: 샘플 기록이면 샘플 일지·사진, 우리 팀 명단이면 빈 목록 */
+    async fetchFeed({ dataset } = {}) {
+      await wait(120);
+      const base = DEMO_MEMBERS.map((m) => ({ id: m.id, display_name: m.display_name, player_id: null, role: m.role }));
+      if (dataset !== 'sample') return { ready: true, logs: [], comments: [], albums: [], photos: [], likes: [], people: base };
+      const { players } = generateSampleData();
+      const feed = generateSampleFeed(players);
+      Object.entries(feed.urls).forEach(([k, v]) => photoUrls.set(k, v));
+      return { ready: true, ...feed };
+    },
+
+    async uploadTeamPhoto(userId, photoId, blob) {
+      await wait(250);
+      const path = `${userId}/${photoId}.jpg`;
+      photoUrls.set(path, URL.createObjectURL(blob));
+      return path;
+    },
+
+    async teamPhotoUrls(paths) {
+      const out = {};
+      for (const p of paths) if (photoUrls.has(p)) out[p] = photoUrls.get(p);
+      return out;
     },
 
     /** 저장 흉내: 잠깐 기다렸다가 성공 (아무 데도 저장하지 않음) */

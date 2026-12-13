@@ -31,4 +31,9 @@ export const ROLE_LABEL = {
   member: '선수',
 };
 
-export const isLiveConfigured = () => Boolean(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
+// 이 컴퓨터에서 미리 볼 때 주소에 ?demo 를 붙이면 실제 서버 대신 샘플 모드로 연다 (아무 데도 저장 안 됨).
+// 예: http://127.0.0.1:5180/site/?demo#/match   배포된 사이트에서는 동작하지 않는다.
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+export const FORCE_DEMO = LOCAL_HOST && new URLSearchParams(location.search).has('demo');
+
+export const isLiveConfigured = () => !FORCE_DEMO && Boolean(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);

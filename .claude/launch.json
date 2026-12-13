@@ -4,9 +4,22 @@
     {
       "name": "sdvt",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["tools/serve.py", "5180"],
+      "runtimeArgs": [
+        "tools/serve.py",
+        "5180"
+      ],
       "port": 5180,
       "url": "http://127.0.0.1:5180"
+    },
+    {
+      "name": "sdvt-2",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "tools/serve.py",
+        "5181"
+      ],
+      "port": 5181,
+      "url": "http://127.0.0.1:5181"
     }
   ]
 }

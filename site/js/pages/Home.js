@@ -10,6 +10,7 @@ import { addDays, daysBetween, fmtKoDate, todayKST } from '../lib/dates.js';
 import { CONFIG } from '../config.js';
 import { onLinkClick } from '../lib/router.js';
 import { CoverBar, CoverCaption, Court3D, EnterButton } from '../ui/Cover.js';
+import { useStarredPhotos } from './Photos.js';
 
 function HomeCover({ playerCount, sessions }) {
   const t = CONFIG.TOURNAMENT;
@@ -125,7 +126,7 @@ function MemoryStrip({ photos }) {
       </div>
     </div>
     ${!photos.length
-      ? html`<p class="memories__note"><${Icon} name="camera" size=${16} /> 포토존에서 ⭐ 표시한 사진이 이 자리에 3초마다 넘어가요. (포토존은 4단계에서 열려요)</p>`
+      ? html`<p class="memories__note"><${Icon} name="camera" size=${16} /> 포토존에서 감독님이 ⭐ 표시한 사진이 이 자리에 3초마다 넘어가요.</p>`
       : null}
   </section>`;
 }
@@ -291,12 +292,13 @@ function TodayServes({ players, serves }) {
 export function HomePage() {
   const { players, attendance, serves } = useStore((s) => ({ players: s.players, attendance: s.attendance, serves: s.serves }));
   const active = players.filter((p) => !p.deleted_at);
+  const starred = useStarredPhotos();
   const sessions = trainingDays(attendance).length;
   return html`<div class="home">
     <${HomeCover} playerCount=${active.length} sessions=${sessions} />
     <div class="wrap home__wrap" id="home-main" tabindex="-1">
       <div class="home__grid">
-        <${MemoryStrip} photos=${[]} />
+        <${MemoryStrip} photos=${starred} />
         <${AttendanceCard} players=${active} attendance=${attendance} />
         <${TodayServes} players=${active} serves=${serves} />
       </div>

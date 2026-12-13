@@ -7,6 +7,7 @@ import { useStore, isAdmin, backend, toast } from '../data/store.js';
 import { ROLE_LABEL, CONFIG } from '../config.js';
 import { fmtDot, fmtTime, todayKST, toKSTDate, schoolGrade } from '../lib/dates.js';
 import { isOnTarget, landZone } from '../data/stats.js';
+import { SKILL_NAME, EFFECT_SHORT, SLOTS, describePlay, normalizeLineup } from '../lib/scout.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 헷갈리는 0/O, 1/I 제외
 
@@ -291,7 +292,7 @@ function download(name, text, type) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-function Exports({ players, serves, attendance, mode }) {
+function Exports({ players, serves, attendance, matches = [], plays = [], feed = {}, mode }) {
   const day = todayKST();
   const byId = new Map(players.map((p) => [p.id, p]));
   const who = (id) => byId.get(id) || { name: '(알 수 없음)', number: '' };
@@ -324,6 +325,45 @@ function Exports({ players, serves, attendance, mode }) {
           ]),
           'text/csv;charset=utf-8',
         ),
+    },
+    {
+      key: 'plays',
+      label: '코드 기록',
+      count: plays.length,
+      make: () => {
+        const matchById = new Map(matches.map((m) => [m.id, m]));
+        const playerOf = (r) => (r.player_id ? byId.get(r.player_id) : null);
+        download(
+          `sdvt-코드기록-${day}.csv`,
+          toCsv([
+            ['날짜', '시각', '종류', '경기', '세트', '팀', '등번호', '선수', '기술', '평가', '구역', '코드', '설명', '지운 기록', '기록 id'],
+            ...plays.map((r) => {
+              const m = r.match_id ? matchById.get(r.match_id) : null;
+              const pl = playerOf(r);
+              return [
+                r.practice_date,
+                fmtTime(r.occurred_at),
+                r.context === 'match' ? '친선경기' : '연습',
+                m ? `${m.match_date} vs ${m.opponent}` : '',
+                r.set_no ?? '',
+                r.team === 'us' ? '우리' : '상대',
+                pl ? pl.number : r.jersey ?? '',
+                pl ? pl.name : '',
+                r.skill ? SKILL_NAME[r.skill] : r.kind === 'point' ? '득점만' : r.kind === 'set_start' ? '세트 시작' : r.kind === 'lineup' ? '코트 배치' : '',
+                r.effect ? `${EFFECT_SHORT[r.effect] || ''} (${r.effect})` : '',
+                r.zone ?? '',
+                r.code,
+                Array.isArray(r.lineup)
+                  ? `${describePlay(r, playerOf)} · ${normalizeLineup(r.lineup).map((n, i) => `${SLOTS[i].label} ${n ?? '-'}`).join(', ')}`
+                  : describePlay(r, playerOf),
+                r.deleted_at ? 'O' : '',
+                r.id,
+              ];
+            }),
+          ]),
+          'text/csv;charset=utf-8',
+        );
+      },
     },
     {
       key: 'attendance',
@@ -377,7 +417,22 @@ function Exports({ players, serves, attendance, mode }) {
     download(
       `sdvt-전체백업-${day}.json`,
       JSON.stringify(
-        { app: 'SDVT', exported_at: new Date().toISOString(), mode, players: strip(players), attendance: strip(attendance), serve_events: strip(serves) },
+        {
+          app: 'SDVT',
+          exported_at: new Date().toISOString(),
+          mode,
+          players: strip(players),
+          attendance: strip(attendance),
+          serve_events: strip(serves),
+          matches: strip(matches),
+          play_events: strip(plays),
+          // 피드백존·포토존 (사진은 파일이 아니라 정보만. 사진 파일은 Supabase 저장소에 있어요)
+          training_logs: strip(feed.logs || []),
+          comments: strip(feed.comments || []),
+          photo_albums: strip(feed.albums || []),
+          photos: strip(feed.photos || []),
+          photo_likes: strip(feed.likes || []),
+        },
         null,
         2,
       ),
@@ -417,11 +472,18 @@ function SafetyCard() {
 }
 
 export function AdminPage() {
-  const { admin, players, serves, attendance, mode, meId } = useStore((s) => ({
+  const { admin, players, serves, attendance, matches, plays, logs, comments, albums, photos, likes, mode, meId } = useStore((s) => ({
     admin: isAdmin(s),
     players: s.players,
     serves: s.serves,
     attendance: s.attendance,
+    matches: s.matches,
+    plays: s.plays,
+    logs: s.logs,
+    comments: s.comments,
+    albums: s.albums,
+    photos: s.photos,
+    likes: s.likes,
     mode: s.mode,
     meId: s.auth.userId,
   }));
@@ -443,7 +505,7 @@ export function AdminPage() {
     <div class="admin__grid">
       <${Members} players=${players} meId=${meId} />
       <${Invites} />
-      <${Exports} players=${players} serves=${serves} attendance=${attendance} mode=${mode} />
+      <${Exports} players=${players} serves=${serves} attendance=${attendance} matches=${matches} plays=${plays} feed=${{ logs, comments, albums, photos, likes }} mode=${mode} />
       <${SafetyCard} />
     </div>
   </div>`;

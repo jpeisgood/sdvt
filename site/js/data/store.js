@@ -25,6 +25,18 @@ let state = {
   players: [],
   attendance: [],
   serves: [],
+  matches: [], // 친선경기
+  plays: [], // 키보드 코드 기록 (연습 + 경기)
+  scoutReady: true, // Supabase에 경기·플레이 표가 있는지 (0002 설치 전이면 false)
+  // 피드백존·포토존 (0003)
+  logs: [], // 훈련일지
+  comments: [], // 일지·사진 댓글
+  albums: [],
+  photos: [],
+  likes: [],
+  people: [], // 팀원 이름 (id, display_name, player_id, role)
+  feedReady: true, // 0003 설치 전이면 false
+  feedLoaded: false,
   sync: { pending: 0, failed: 0, lastError: null },
   online: navigator.onLine,
   realtime: 'off',
@@ -227,14 +239,32 @@ const outbox = {
 };
 
 export const retryFailedSaves = () => outbox.retryFailed();
+/** 다른 모듈(피드백존·포토존)에서 저장 대기열에 작업 넣기 */
+export const queueOp = (op) => outbox.push(op);
 export const pendingOps = () => outbox.ops.map((o) => ({ ...o }));
 
 function markServe(id, patch) {
   setState((s) => ({ serves: s.serves.map((r) => (r.id === id ? { ...r, ...patch } : r)) }));
 }
 
+function markPlay(id, patch) {
+  setState((s) => ({ plays: s.plays.map((r) => (r.id === id ? { ...r, ...patch } : r)) }));
+}
+
+function markMatch(id, patch) {
+  setState((s) => ({ matches: s.matches.map((m) => (m.id === id ? { ...m, ...patch } : m)) }));
+}
+
+function markFeed(key, id, patch) {
+  if (!FEED_KEYS.includes(key)) return;
+  setState((s) => ({ [key]: s[key].map((r) => (r.id === id ? { ...r, ...patch } : r)) }));
+}
+
 function onOpSaved(op) {
   if (op.kind === 'serve.insert') markServe(op.row.id, { _sync: 'saved' });
+  if (op.kind === 'play.insert') markPlay(op.row.id, { _sync: 'saved' });
+  if (op.kind === 'match.insert') markMatch(op.row.id, { _sync: 'saved' });
+  if (op.kind === 'feed.insert') markFeed(op.key, op.row.id, { _sync: 'saved' });
   if (op.kind === 'attendance.upsert') {
     const keys = new Set(op.rows.map((r) => `${r.practice_date}|${r.player_id}`));
     setState((s) => ({
@@ -245,6 +275,9 @@ function onOpSaved(op) {
 
 function onOpFailed(op) {
   if (op.kind === 'serve.insert') markServe(op.row.id, { _sync: 'failed' });
+  if (op.kind === 'play.insert') markPlay(op.row.id, { _sync: 'failed' });
+  if (op.kind === 'match.insert') markMatch(op.row.id, { _sync: 'failed' });
+  if (op.kind === 'feed.insert') markFeed(op.key, op.row.id, { _sync: 'failed' });
   toast(`저장하지 못한 기록이 있어요: ${op.lastError}`, {
     kind: 'error',
     ttl: 8000,
@@ -284,6 +317,107 @@ function mergeServes(serverRows) {
     }
   }
   return [...applyPendingServeOps(map).values()].sort(byOccurred);
+}
+
+/** 아직 서버에 반영되지 않은 플레이 삭제/복구를 목록 위에 다시 적용 */
+function applyPendingPlayOps(map) {
+  for (const op of outbox.ops) {
+    const r = map.get(op.id);
+    if (!r) continue;
+    if (op.kind === 'play.softDelete') map.set(op.id, { ...r, deleted_at: op.at, deleted_by: op.by });
+    if (op.kind === 'play.restore') map.set(op.id, { ...r, deleted_at: null, deleted_by: null });
+  }
+  return map;
+}
+
+function mergePlays(serverRows) {
+  const map = new Map(serverRows.map((r) => [r.id, { ...r, _sync: 'saved' }]));
+  for (const op of outbox.ops) {
+    if (op.kind === 'play.insert' && !map.has(op.row.id)) {
+      map.set(op.row.id, {
+        ...op.row,
+        deleted_at: null,
+        deleted_by: null,
+        _sync: op.status === 'failed' ? 'failed' : 'pending',
+        _mine: true,
+      });
+    }
+  }
+  return [...applyPendingPlayOps(map).values()].sort(byOccurred);
+}
+
+const byMatchDate = (a, b) => (a.match_date < b.match_date ? 1 : a.match_date > b.match_date ? -1 : a.created_at < b.created_at ? 1 : -1);
+
+function mergeMatches(serverRows) {
+  const map = new Map(serverRows.map((m) => [m.id, { ...m, _sync: 'saved' }]));
+  for (const op of outbox.ops) {
+    if (op.kind === 'match.insert' && !map.has(op.row.id)) {
+      map.set(op.row.id, { ...op.row, _sync: op.status === 'failed' ? 'failed' : 'pending', _mine: true });
+    }
+    if (op.kind === 'match.update' && map.has(op.id)) map.set(op.id, { ...map.get(op.id), ...op.patch });
+  }
+  return [...map.values()].sort(byMatchDate);
+}
+
+// 피드백존·포토존: 표 이름 ↔ 상태 이름
+export const FEED_TABLES = { training_logs: 'logs', comments: 'comments', photo_albums: 'albums', photos: 'photos' };
+const FEED_KEYS = Object.values(FEED_TABLES);
+const likeKey = (l) => `${l.photo_id}|${l.user_id}`;
+const byCreated = (a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0);
+
+/** 서버에서 받은 피드 + 아직 저장 중인 작업(새 글, 고친 내용, 좋아요) */
+function mergeFeed(data) {
+  const next = {};
+  for (const key of FEED_KEYS) {
+    const map = new Map((data[key] || []).map((r) => [r.id, { ...r, _sync: 'saved' }]));
+    for (const op of outbox.ops) {
+      if (op.key !== key) continue;
+      if (op.kind === 'feed.insert' && !map.has(op.row.id)) {
+        map.set(op.row.id, { ...op.row, _sync: op.status === 'failed' ? 'failed' : 'pending', _mine: true });
+      }
+      if (op.kind === 'feed.update' && map.has(op.id)) map.set(op.id, { ...map.get(op.id), ...op.patch });
+    }
+    next[key] = [...map.values()].sort(byCreated);
+  }
+  const likes = new Map((data.likes || []).map((l) => [likeKey(l), l]));
+  for (const op of outbox.ops) {
+    if (op.kind === 'like.add') likes.set(likeKey(op.row), op.row);
+    if (op.kind === 'like.remove') likes.delete(likeKey(op));
+  }
+  next.likes = [...likes.values()];
+  return next;
+}
+
+/** 피드백존·포토존 자료 받기 (표가 아직 없으면 feedReady:false) */
+export async function loadFeed() {
+  if (!backend.fetchFeed) return;
+  try {
+    const data = await backend.fetchFeed({ dataset: state.demo?.dataset });
+    setState({ ...mergeFeed(data), people: data.people || [], feedReady: data.ready !== false, feedLoaded: true });
+  } catch {
+    setState({ feedLoaded: true });
+  }
+}
+
+function onFeedChange(table, type, row, old) {
+  if (table === 'photo_likes') {
+    const r = type === 'DELETE' ? old : row;
+    if (!r?.photo_id || !r?.user_id) return;
+    setState((s) => {
+      const rest = s.likes.filter((l) => likeKey(l) !== likeKey(r));
+      return { likes: type === 'DELETE' ? rest : [...rest, r] };
+    });
+    return;
+  }
+  const key = FEED_TABLES[table];
+  if (!key || !row?.id) return;
+  setState((s) => {
+    const list = upsertBy(s[key], { ...row, _sync: 'saved' }, (x) => x.id).sort(byCreated);
+    // 이 기기에서 아직 보내는 중인 수정이 있으면 그 내용이 이긴다
+    const pending = outbox.ops.filter((o) => o.kind === 'feed.update' && o.key === key && o.id === row.id);
+    if (!pending.length) return { [key]: list };
+    return { [key]: list.map((x) => (x.id === row.id ? pending.reduce((acc, o) => ({ ...acc, ...o.patch }), x) : x)) };
+  });
 }
 
 function mergeAttendance(serverRows) {
@@ -351,11 +485,15 @@ async function startSession(session) {
     players: data.players.sort(byPlayerOrder),
     attendance: mergeAttendance(data.attendance),
     serves: mergeServes(data.serves),
+    matches: mergeMatches(data.matches || []),
+    plays: mergePlays(data.plays || []),
+    scoutReady: data.scoutReady !== false,
     auth: { status: 'signedIn', userId, profile },
     boot: 'ready',
   });
   startLive();
   outbox.flush();
+  loadFeed();
 }
 
 function resetSession() {
@@ -367,6 +505,15 @@ function resetSession() {
     players: [],
     attendance: [],
     serves: [],
+    matches: [],
+    plays: [],
+    logs: [],
+    comments: [],
+    albums: [],
+    photos: [],
+    likes: [],
+    people: [],
+    feedLoaded: false,
     realtime: 'off',
   });
 }
@@ -408,7 +555,10 @@ async function loadDemo(dataset) {
     players: data.players.sort(byPlayerOrder),
     attendance: data.attendance.map((a) => ({ ...a, _sync: 'saved' })),
     serves: data.serves.map((r) => ({ ...r, _sync: 'saved' })),
+    matches: (data.matches || []).map((m) => ({ ...m, _sync: 'saved' })).sort(byMatchDate),
+    plays: (data.plays || []).map((r) => ({ ...r, _sync: 'saved' })).sort(byOccurred),
   });
+  await loadFeed();
 }
 
 /** 미리보기 자료 바꾸기: 우리 팀 명단(기록 없음) ↔ 샘플 기록 */
@@ -453,6 +603,22 @@ function startLive() {
       if (!row?.id) return;
       setState((s) => ({ players: upsertBy(s.players, row, (p) => p.id).sort(byPlayerOrder) }));
     },
+    onPlay(type, row) {
+      if (!row?.id) return;
+      setState((s) => {
+        const exists = s.plays.some((r) => r.id === row.id);
+        let plays;
+        if (type === 'INSERT' && !exists) plays = [...s.plays, { ...row, _sync: 'saved' }].sort(byOccurred);
+        else plays = s.plays.map((r) => (r.id === row.id ? { ...r, ...row, _sync: 'saved' } : r));
+        if (!outbox.ops.some((o) => o.id === row.id)) return { plays };
+        return { plays: [...applyPendingPlayOps(new Map(plays.map((r) => [r.id, r]))).values()] };
+      });
+    },
+    onMatch(type, row) {
+      if (!row?.id) return;
+      setState((s) => ({ matches: upsertBy(s.matches, { ...row, _sync: 'saved' }, (m) => m.id).sort(byMatchDate) }));
+    },
+    onFeed: onFeedChange,
     onStatus(status) {
       setState({ realtime: status === 'SUBSCRIBED' ? 'on' : 'off' });
     },
@@ -471,24 +637,37 @@ function ensureWindowListeners() {
       let latest = null;
       for (const r of state.serves) if (r.updated_at && (!latest || r.updated_at > latest)) latest = r.updated_at;
       const since = latest ? new Date(new Date(latest).getTime() - 10 * 60 * 1000).toISOString() : '1970-01-01T00:00:00Z';
-      const [recent, players, attendance] = await Promise.all([
+      let latestPlay = null;
+      for (const r of state.plays) if (r.updated_at && (!latestPlay || r.updated_at > latestPlay)) latestPlay = r.updated_at;
+      const playSince = latestPlay ? new Date(new Date(latestPlay).getTime() - 10 * 60 * 1000).toISOString() : '1970-01-01T00:00:00Z';
+      const [recent, players, attendance, scout] = await Promise.all([
         backend.fetchServesSince(since),
         backend.fetchPlayers(),
         backend.fetchAttendance(),
+        backend.fetchScoutSince ? backend.fetchScoutSince(playSince) : null,
       ]);
       setState((s) => {
         const map = new Map(s.serves.map((r) => [r.id, r]));
         for (const r of recent) map.set(r.id, { ...map.get(r.id), ...r, _sync: 'saved' });
-        return {
+        const next = {
           serves: [...applyPendingServeOps(map).values()].sort(byOccurred),
           players: players.sort(byPlayerOrder),
           attendance: mergeAttendance(attendance),
         };
+        if (scout) {
+          const pmap = new Map(s.plays.map((r) => [r.id, r]));
+          for (const r of scout.plays) pmap.set(r.id, { ...pmap.get(r.id), ...r, _sync: 'saved' });
+          next.plays = [...applyPendingPlayOps(pmap).values()].sort(byOccurred);
+          next.matches = mergeMatches(scout.matches);
+          next.scoutReady = scout.ready !== false;
+        }
+        return next;
       });
     } catch {
       // 다음 기회에 다시 맞춘다
     }
     outbox.flush();
+    loadFeed();
   };
 
   window.addEventListener('online', () => {
@@ -632,4 +811,123 @@ export async function uploadPlayerPhoto(player, blob) {
   if (!isAdmin()) return null;
   const path = await backend.uploadPlayerPhoto(player.id, blob);
   return savePlayer({ ...player, photo_path: path });
+}
+
+// ---------------------------------------------------------------------------
+// 친선경기와 키보드 코드 기록
+// ---------------------------------------------------------------------------
+/** 새 친선경기 만들기 */
+export function createMatch(info) {
+  if (!canRecord()) {
+    toast('경기는 감독님과 기록 담당만 만들 수 있어요.', { kind: 'warn' });
+    return null;
+  }
+  const row = {
+    id: uuid(),
+    match_date: info.match_date,
+    opponent: info.opponent.trim(),
+    venue: info.venue?.trim() || null,
+    best_of: info.best_of,
+    set_points: info.set_points,
+    final_set_points: info.final_set_points,
+    note: info.note?.trim() || null,
+    created_by: state.auth.userId,
+  };
+  const now = new Date().toISOString();
+  setState((s) => ({
+    matches: [{ ...row, finished_at: null, created_at: now, updated_at: now, deleted_at: null, deleted_by: null, _sync: 'pending', _mine: true }, ...s.matches].sort(byMatchDate),
+  }));
+  outbox.push({ kind: 'match.insert', row });
+  return row;
+}
+
+/** 경기 정보 고치기 (상대 팀 이름, 끝 표시, 삭제 표시 등) */
+export function updateMatch(id, patch) {
+  if (!canRecord()) return;
+  markMatch(id, patch);
+  outbox.push({ kind: 'match.update', id, patch });
+}
+
+export function deleteMatch(id) {
+  updateMatch(id, { deleted_at: new Date().toISOString(), deleted_by: state.auth.userId });
+}
+
+/**
+ * 코드 기록 저장 (여러 줄이면 차례로). 화면에 먼저 보이고 저장은 뒤에서 한다.
+ * @param {Array<object>} items play_events 한 줄에 들어갈 값 (id, 시각, 기록자는 여기서 채움)
+ */
+export function recordPlays(items) {
+  if (!canRecord()) {
+    toast('기록은 감독님과 기록 담당만 할 수 있어요.', { kind: 'warn' });
+    return [];
+  }
+  const base = Date.now();
+  const rows = items.map((it, i) => {
+    const at = new Date(base + i); // 같은 줄에 적은 코드는 1/1000초씩 차이를 두어 순서를 지킨다
+    return {
+      id: uuid(),
+      context: it.context,
+      match_id: it.match_id ?? null,
+      set_no: it.set_no ?? null,
+      practice_date: it.practice_date || toKSTDate(at),
+      occurred_at: at.toISOString(),
+      kind: it.kind,
+      team: it.team,
+      player_id: it.player_id ?? null,
+      jersey: it.jersey ?? null,
+      skill: it.skill ?? null,
+      skill_type: it.skill_type ?? null,
+      effect: it.effect ?? null,
+      zone: it.zone ?? null,
+      serve_order: it.serve_order ?? null,
+      lineup: it.lineup ?? null,
+      lineup_reason: it.lineup_reason ?? null,
+      code: it.code,
+      recorded_by: state.auth.userId,
+    };
+  });
+  setState((s) => ({
+    plays: [...s.plays, ...rows.map((r) => ({ ...r, created_at: r.occurred_at, updated_at: r.occurred_at, deleted_at: null, deleted_by: null, _sync: 'pending', _mine: true }))],
+  }));
+  rows.forEach((row) => outbox.push({ kind: 'play.insert', row }));
+  return rows;
+}
+
+export function softDeletePlay(id) {
+  if (!canRecord()) return;
+  const at = new Date().toISOString();
+  const by = state.auth.userId;
+  const unsent = outbox.ops.find((o) => o.kind === 'play.insert' && o.row.id === id && o.status !== 'sending');
+  if (unsent) {
+    outbox.remove(unsent.opId);
+    markPlay(id, { deleted_at: at, deleted_by: by, _sync: 'saved', _unsent: unsent.row });
+    return;
+  }
+  markPlay(id, { deleted_at: at, deleted_by: by });
+  outbox.push({ kind: 'play.softDelete', id, at, by });
+}
+
+export function restorePlay(id) {
+  if (!canRecord()) return;
+  const row = state.plays.find((r) => r.id === id);
+  if (row?._unsent) {
+    const original = row._unsent;
+    markPlay(id, { deleted_at: null, deleted_by: null, _sync: 'pending', _unsent: undefined });
+    outbox.push({ kind: 'play.insert', row: original });
+    return;
+  }
+  markPlay(id, { deleted_at: null, deleted_by: null });
+  outbox.push({ kind: 'play.restore', id });
+}
+
+/** 이 기기에서 마지막으로 기록한 코드 되돌리기 (세트 시작은 빼고) */
+export function undoLastPlay(filter = () => true) {
+  const mine = state.plays.filter((r) => r._mine && !r.deleted_at && r.kind !== 'set_start' && r.kind !== 'lineup' && filter(r));
+  const last = mine.sort((a, b) => (a.occurred_at < b.occurred_at ? -1 : 1))[mine.length - 1];
+  if (!last) {
+    toast('되돌릴 기록이 없어요.', { kind: 'warn' });
+    return null;
+  }
+  softDeletePlay(last.id);
+  return last;
 }

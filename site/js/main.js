@@ -13,14 +13,20 @@ import { ServeRecordPage } from './pages/ServeRecord.js';
 import { ServeStatsPage } from './pages/ServeStats.js';
 import { LoginPage } from './pages/Login.js';
 import { AdminPage } from './pages/Admin.js';
+import { MatchPage } from './pages/Match.js';
+import { ReceivePage } from './pages/Receive.js';
+import { FeedbackPage } from './pages/Feedback.js';
+import { PhotosPage } from './pages/Photos.js';
 import { SoonPage, NotFoundPage } from './pages/Soon.js';
 import { getRoute, subscribe as onRoute } from './lib/router.js';
 
-const SOON_KEYS = new Set(['receive', 'match', 'feedback', 'photos', 'tournament']);
+const SOON_KEYS = new Set(['tournament']);
 
 /** 같은 화면인지 판단 (다른 화면이면 오른쪽에서 밀려 들어오는 전환) */
 function screenKey(route) {
   if (route.key === 'serve') return route.parts[1] === 'stats' ? 'serve/stats' : 'serve';
+  if (route.key === 'receive') return route.parts[1] === 'stats' ? 'receive/stats' : 'receive';
+  if (route.key === 'match') return route.parts[1] ? `match/${route.parts[1]}` : 'match';
   return route.key; // 락커룸의 선수 프로필(#/locker/<id>)은 같은 화면 위에 시트로 열린다
 }
 
@@ -38,6 +44,14 @@ function renderPage(route) {
       return html`<${LockerPage} route=${route} />`;
     case 'serve':
       return html`<${ServePage} route=${route} />`;
+    case 'receive':
+      return html`<${ReceivePage} route=${route} />`;
+    case 'match':
+      return html`<${MatchPage} route=${route} />`;
+    case 'feedback':
+      return html`<${FeedbackPage} />`;
+    case 'photos':
+      return html`<${PhotosPage} route=${route} />`;
     case 'admin':
       return html`<${AdminPage} />`;
     case 'login':

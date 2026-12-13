@@ -1,0 +1,209 @@
+/* 피드백존(훈련일지)과 포토존 */
+
+/* ---------- 공통: 글쓴이, 댓글 ---------- */
+.author { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.author__dot {
+  width: var(--s); height: var(--s); flex: none; display: grid; place-items: center;
+  border-radius: 50%; background: var(--surface-2); color: var(--ink-2);
+}
+.author__dot.is-coach { background: var(--team-blue); color: #fff; }
+.author__text { display: grid; gap: 1px; min-width: 0; }
+.author__name { font-weight: 700; font-size: 15px; color: var(--ink); word-break: keep-all; }
+.author__role { min-height: 20px; padding: 0 7px; font-size: 11px; vertical-align: 1px; }
+.author__sub { font-size: 12.5px; color: var(--ink-3); }
+
+.comments { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--hairline); }
+.comments__list { list-style: none; display: grid; gap: 10px; }
+.comment { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; }
+.comment .author__text { display: none; }
+.comment__meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12.5px; align-items: baseline; }
+.comment__meta b { font-size: 13.5px; color: var(--ink); }
+.comment__text { font-size: 14.5px; color: var(--ink-2); word-break: keep-all; overflow-wrap: anywhere; white-space: pre-wrap; margin-top: 2px; }
+.comment__del { color: var(--ink-3); }
+.comments__form { display: flex; gap: 8px; }
+.comments__form .input { flex: 1; min-width: 0; }
+.text-miss { color: var(--miss); }
+
+/* ---------- 피드백존 하위 메뉴 ---------- */
+.subnav { display: flex; gap: 6px; margin-bottom: 18px; border-bottom: 1px solid var(--hairline); overflow-x: auto; scrollbar-width: none; }
+.subnav__item {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px;
+  font-weight: 700; font-size: 15px; color: var(--ink-3); white-space: nowrap;
+  border-bottom: 3px solid transparent; margin-bottom: -1px;
+}
+.subnav__item.is-active { color: var(--ink); border-bottom-color: var(--team-orange); }
+.subnav__item.is-active svg { color: var(--team-orange); }
+.subnav__item:disabled { cursor: default; opacity: 0.6; }
+.subnav__soon { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--surface-2); color: var(--ink-3); }
+
+/* ---------- 훈련일지 ---------- */
+.logs-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.log-days { display: grid; gap: 26px; }
+.log-day__head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.log-day__head h2 { font-size: 17px; font-weight: 750; }
+.log-day__list { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); align-items: start; }
+
+.log-card { padding: 16px; display: grid; gap: 12px; }
+.log-card.is-mine { border-color: rgba(255, 122, 26, 0.35); }
+.log-card__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.log-card__tools { display: flex; gap: 2px; color: var(--ink-3); }
+.log-card__rows { display: grid; gap: 8px; }
+.log-row { display: grid; grid-template-columns: 92px 1fr; gap: 10px; align-items: baseline; }
+.log-row dt { font-size: 13px; font-weight: 750; color: var(--ink-3); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.log-row dd { margin: 0; font-size: 15px; color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.5; }
+.log-row__mark {
+  display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px;
+  font-size: 12px; font-weight: 800; flex: none;
+}
+.log-row--good .log-row__mark { color: var(--ok); background: var(--ok-soft); }
+.log-row--bad .log-row__mark { color: var(--hit); background: var(--hit-soft); }
+.log-row--next .log-row__mark { color: var(--accent-blue); background: rgba(134, 166, 255, 0.16); }
+.log-card__note {
+  font-size: 14.5px; color: var(--ink-2); line-height: 1.55; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere;
+  padding: 10px 12px; border-radius: var(--radius-s); background: var(--surface);
+}
+.log-card__foot { display: flex; }
+.log-card__foot .btn { color: var(--ink-2); }
+.log-card__foot .btn.is-on { color: var(--team-orange); }
+.log-form { display: grid; gap: 16px; }
+.log-form__field .field__label > span:first-child { display: inline-flex; align-items: center; gap: 6px; }
+
+@media (max-width: 480px) {
+  .log-row { grid-template-columns: 1fr; gap: 4px; }
+  .logs-toolbar .btn--lg { flex: 1 1 100%; }
+}
+
+/* ---------- 포토존: 앨범 줄, 거르기 ---------- */
+.album-bar { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; scrollbar-width: thin; }
+.album-chip {
+  display: inline-flex; align-items: center; gap: 7px; flex: none; min-height: 44px; padding: 0 14px;
+  border-radius: 999px; border: 1px solid var(--hairline-2); background: var(--card);
+  font-weight: 700; font-size: 14px; color: var(--ink-2); white-space: nowrap;
+  transition: background var(--dur-press) var(--ease), border-color var(--dur-press) var(--ease);
+}
+.album-chip:hover { border-color: rgba(255, 255, 255, 0.3); }
+.album-chip.is-active { background: var(--team-blue); border-color: var(--team-blue); color: #fff; }
+.album-chip--soft { background: transparent; }
+.album-chip__n { font-family: var(--font-sport); font-size: 13px; opacity: 0.75; }
+.photos-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 18px; }
+.photos-filter .check-line span { display: inline-flex; align-items: center; gap: 5px; }
+.photos-filter .check-line svg { color: var(--team-orange); }
+.photos-filter__tag { gap: 6px; padding-right: 2px; }
+.photos-filter__album { display: inline-flex; gap: 2px; margin-left: auto; }
+
+/* ---------- 포토존: 날짜별 사진 칸 ---------- */
+.photo-days { display: grid; gap: 26px; }
+.photo-day__head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.photo-day__head h2 { font-size: 17px; font-weight: 750; }
+.photo-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.photo-tile {
+  position: relative; aspect-ratio: 1; overflow: hidden; border-radius: var(--radius-s);
+  background: var(--surface-2); isolation: isolate;
+}
+.photo-tile img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 420ms var(--ease); }
+.photo-tile:hover img { transform: scale(1.04); }
+.photo-tile:focus-visible { outline: 3px solid var(--neon); outline-offset: 2px; }
+.photo-tile__ph { width: 100%; height: 100%; display: grid; place-items: center; color: var(--ink-4); }
+.photo-tile__star {
+  position: absolute; top: 8px; left: 8px; width: 28px; height: 28px; display: grid; place-items: center;
+  border-radius: 50%; background: var(--team-orange); color: var(--navy-950);
+}
+.photo-tile__star svg { fill: currentColor; }
+.photo-tile__sync { position: absolute; top: 8px; right: 8px; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--hit-soft); color: var(--hit); }
+.photo-tile__meta {
+  position: absolute; inset: auto 0 0 0; display: flex; gap: 10px; padding: 18px 10px 8px;
+  font-size: 12.5px; font-weight: 700; color: #fff;
+  background: linear-gradient(to top, rgba(7, 20, 51, 0.82), rgba(7, 20, 51, 0));
+}
+.photo-tile__meta span { display: inline-flex; align-items: center; gap: 4px; }
+
+@media (max-width: 520px) {
+  .photo-grid { grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .photo-tile { border-radius: 6px; }
+  .photo-tile__meta { padding: 14px 6px 5px; font-size: 11.5px; gap: 6px; }
+  .photo-tile__star { width: 22px; height: 22px; top: 5px; left: 5px; }
+}
+
+/* ---------- 사진 크게 보기 ---------- */
+/* 넓은 시트도 왼쪽 메뉴를 덮지 않게 메뉴 폭만큼 뺀다 */
+@media (min-width: 768px) {
+  .sheet.sheet--wide { width: min(920px, calc(100vw - var(--rail-w) - 24px)); }
+}
+@media (min-width: 1100px) {
+  .sheet.sheet--wide { width: min(920px, calc(100vw - var(--sidebar-w) - 24px)); }
+}
+.viewer { display: grid; gap: 14px; }
+.viewer__stage {
+  position: relative; margin: 0; display: grid; place-items: center; min-height: 200px;
+  background: var(--navy-950); border-radius: var(--radius); overflow: hidden;
+}
+.viewer__stage img { max-width: 100%; max-height: 62dvh; object-fit: contain; display: block; }
+.viewer__nav {
+  position: absolute; top: 50%; translate: 0 -50%; width: 44px; height: 44px; display: grid; place-items: center;
+  border-radius: 50%; background: rgba(7, 20, 51, 0.72); color: #fff; border: 1px solid var(--hairline-2);
+}
+.viewer__nav--prev { left: 10px; }
+.viewer__nav--next { right: 10px; }
+.viewer__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.viewer__spacer { flex: 1; }
+.like-btn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px;
+  border-radius: 999px; border: 1px solid var(--hairline-2); font-weight: 750; color: var(--ink-2);
+  transition: transform var(--dur-press) var(--ease);
+}
+.like-btn:active { transform: scale(0.95); }
+.like-btn.is-on { color: var(--miss); border-color: rgba(244, 63, 94, 0.45); background: var(--miss-soft); }
+.like-btn.is-on svg { fill: currentColor; }
+.viewer__bar .btn--accent svg, .viewer__bar .chip svg { fill: currentColor; }
+.viewer__info { display: grid; gap: 10px; }
+.viewer__info .small { display: flex; align-items: center; gap: 6px; color: var(--ink-2); }
+.viewer__caption { font-size: 16px; font-weight: 600; color: var(--ink); word-break: keep-all; }
+.viewer__tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px 0 6px;
+  border-radius: 999px; background: var(--surface-2); font-size: 13.5px; font-weight: 700; color: var(--ink);
+}
+.viewer__h { font-size: 15px; font-weight: 750; margin-bottom: 4px; }
+
+/* ---------- 사진 올리기, 고치기 ---------- */
+.photo-form { display: grid; gap: 16px; }
+.photo-form__two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 420px) { .photo-form__two { grid-template-columns: 1fr; } }
+.upload-drop {
+  position: relative; display: grid; justify-items: center; gap: 6px; padding: 22px 16px; text-align: center;
+  border: 2px dashed var(--hairline-2); border-radius: var(--radius); color: var(--ink-2); cursor: pointer;
+}
+.upload-drop:hover { border-color: var(--team-orange); }
+.upload-drop svg { color: var(--team-orange); }
+.upload-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.upload-drop:focus-within { outline: 3px solid var(--neon); outline-offset: 2px; }
+.upload-previews { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
+.upload-preview { position: relative; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: var(--surface-2); }
+.upload-preview img { width: 100%; height: 100%; object-fit: cover; }
+.upload-preview button {
+  position: absolute; top: 3px; right: 3px; width: 24px; height: 24px; display: grid; place-items: center;
+  border-radius: 50%; background: rgba(7, 20, 51, 0.8); color: #fff;
+}
+.tag-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+.tag-pick__item {
+  display: grid; justify-items: center; gap: 4px; padding: 8px 4px; min-height: 48px;
+  border-radius: var(--radius-s); border: 1px solid var(--hairline); font-size: 12.5px; font-weight: 600; color: var(--ink-2);
+}
+.tag-pick__item span { word-break: keep-all; text-align: center; }
+.tag-pick__item.is-on { border-color: var(--neon); background: rgba(198, 255, 0, 0.08); color: var(--ink); }
+.consent-note {
+  display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-s);
+  background: var(--surface); font-size: 13px; color: var(--ink-2); word-break: keep-all;
+}
+.consent-note svg { flex: none; color: var(--accent-blue); margin-top: 1px; }
+
+/* ---------- 락커룸: 함께 찍힌 사진 ---------- */
+.tagged-photos { display: grid; gap: 10px; margin-top: 18px; }
+.tagged-photos__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.tagged-photos__item { aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: var(--surface-2); }
+.tagged-photos__item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+@media (prefers-reduced-motion: reduce) {
+  .photo-tile img, .album-chip, .like-btn { transition: none; }
+  .photo-tile:hover img { transform: none; }
+}
