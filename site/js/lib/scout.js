@@ -240,6 +240,19 @@ export function splitCodes(raw) {
   return out;
 }
 
+/**
+ * 줄의 마지막 코드와 그 앞부분 나누기 (버튼 입력은 마지막 코드만 고친다).
+ * 붙여 쓴 코드도 나눈다: "2R#3E" → { head: "2R#", last: "3E" }. 줄이 띄어쓰기로 끝나면 last는 빈 글자.
+ */
+export function splitLastCode(raw) {
+  const keys = hangulToKeys(raw);
+  const m = /^(.*?)([^\s,]*)$/s.exec(keys);
+  const chunk = m[2];
+  const codes = splitCodes(chunk);
+  const last = codes.length ? codes[codes.length - 1] : '';
+  return { head: m[1] + chunk.slice(0, chunk.length - last.length), last };
+}
+
 /** 코드 여러 개(띄어쓰기·쉼표로 나누거나 붙여 씀) 읽기 */
 export function parseLine(raw) {
   return splitCodes(raw).map((t) => ({ text: t, ...parseCode(t) }));

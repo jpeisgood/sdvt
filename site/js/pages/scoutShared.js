@@ -20,6 +20,8 @@ import {
   linkStats,
   looseParts,
   normalizeLineup,
+  parseCode,
+  splitLastCode,
   SLOTS,
   parseLine,
   UNKNOWN_REASONS,
@@ -70,12 +72,6 @@ function readPadPref() {
     // 무시
   }
   return window.matchMedia('(pointer: coarse)').matches;
-}
-
-/** 줄의 마지막 코드와 그 앞부분 나누기 (버튼은 마지막 코드만 고친다) */
-function splitLast(text) {
-  const m = /^(.*?)(\S*)$/s.exec(text);
-  return { head: m[1], last: m[2] };
 }
 
 /**
@@ -251,15 +247,36 @@ export function CodeEntry({ context, matchId = null, setNo = null, nextServer = 
     setTimeout(() => save(value), 0);
   }
 
-  // 버튼 입력: 마지막 코드의 한 부분만 바꾼다
-  const { head, last: lastToken } = splitLast(text);
+  // 버튼 입력: 줄의 마지막 코드만 다룬다 (붙여 쓴 "2R#3E"면 토스 "3E")
+  const { head, last: lastToken } = splitLastCode(text);
+  const cur = parseCode(lastToken);
   const parts = looseParts(lastToken);
+  const curDone = cur.ok; // 평가까지 끝난 코드
+  // 다음 코드를 붙일 때 사이 글자: 서브·공격은 뒤 숫자가 구역으로 읽히니 한 칸 띄운다
+  const joiner = curDone && (cur.kind === 'point' || cur.skill === 'S' || cur.skill === 'A') ? ' ' : '';
+  function write(next) {
+    setText(withAutoSetter(text, next));
+    if (!window.matchMedia('(pointer: coarse)').matches) inputRef.current?.focus({ preventScroll: true });
+  }
   function setPart(patch) {
     const next = { ...parts, kind: 'touch', ...patch };
     if (next.skill !== 'A') next.skillType = null;
     if (next.skill && !['S', 'A'].includes(next.skill)) next.zone = null;
-    setText(withAutoSetter(text, head + formatCode(next)));
-    if (!window.matchMedia('(pointer: coarse)').matches) inputRef.current?.focus({ preventScroll: true });
+    write(head + formatCode(next));
+  }
+  /** 번호: 평가까지 끝난 코드 다음이면 다음 코드를 이어 붙이고, 아직이면 지금 코드의 번호를 바꾼다 */
+  function pickJersey(n) {
+    if (curDone) write(head + lastToken + joiner + n);
+    else setPart({ jersey: parts.jersey === n ? null : n });
+  }
+  /** 우리·상대: 평가까지 끝난 코드 다음이면 새 코드를 시작한다 */
+  function pickTeam(team) {
+    if (curDone) write(`${head}${lastToken} ${team === 'them' ? 'a' : ''}`);
+    else setPart(team === 'them' ? { team, jersey: null } : { team });
+  }
+  /** 지우기: 입력 칸 맨 뒤 코드 하나만 지운다 (띄어쓰기로 끝나면 띄어쓰기만) */
+  function dropLast() {
+    write(head.replace(/[\s,]+$/, ''));
   }
 
   const hangul = hasHangul(text);
@@ -267,7 +284,7 @@ export function CodeEntry({ context, matchId = null, setNo = null, nextServer = 
     ? court.map((n, i) => (n == null ? null : { ...(idx.byNumber.get(n) || { id: `#${n}`, name: '', number: n }), slot: SLOTS[i].label })).filter(Boolean)
     : idx.active.filter((p) => p.number != null).sort((a, b) => a.number - b.number);
 
-  return html`<section class=${cx('card code-entry', disabled && 'is-disabled')} aria-label="코드 입력">
+  return html`<section class=${cx('card code-entry', disabled && 'is-disabled', padOpen && 'has-pad')} aria-label="코드 입력">
     <div class="code-entry__row">
       <label class="sr-only" for="code-input">기록 코드</label>
       <input
@@ -293,6 +310,9 @@ export function CodeEntry({ context, matchId = null, setNo = null, nextServer = 
         onAnimationEnd=${() => setShake(false)}
         aria-describedby="code-preview"
       />
+      <button type="button" class="btn btn--lg code-entry__erase" onClick=${dropLast} disabled=${disabled || !text.trim()} title="입력 칸 맨 뒤 코드 하나만 지워요" aria-label="마지막 코드 지우기">
+        <${Icon} name="backspace" /> <span>지우기</span>
+      </button>
       <button type="button" class="btn btn--lg btn--primary code-entry__go" onClick=${() => save()} disabled=${disabled || !allOk}>
         <${Icon} name="check" /> <span>기록</span>
       </button>
@@ -341,8 +361,8 @@ export function CodeEntry({ context, matchId = null, setNo = null, nextServer = 
           ${isMatch
             ? html`<div class="pad__row" role="group" aria-label="팀">
                 <span class="pad__label">팀</span>
-                <button type="button" class="pad__btn" aria-pressed=${String(parts.team === 'us')} onClick=${() => setPart({ team: 'us' })}>우리</button>
-                <button type="button" class="pad__btn" aria-pressed=${String(parts.team === 'them')} onClick=${() => setPart({ team: 'them', jersey: null })}>상대 (a)</button>
+                <button type="button" class="pad__btn" aria-pressed=${String(parts.team === 'us')} onClick=${() => pickTeam('us')}>우리</button>
+                <button type="button" class="pad__btn" aria-pressed=${String(parts.team === 'them')} onClick=${() => pickTeam('them')}>상대 (a)</button>
               </div>`
             : null}
           ${parts.team === 'us' || !isMatch
@@ -355,7 +375,7 @@ export function CodeEntry({ context, matchId = null, setNo = null, nextServer = 
                     class="pad__btn pad__btn--num"
                     aria-pressed=${String(parts.jersey === p.number)}
                     title=${p.name || `${p.number}번`}
-                    onClick=${() => setPart({ jersey: parts.jersey === p.number ? null : p.number })}
+                    onClick=${() => pickJersey(p.number)}
                   >
                     <b class="num">${p.number}</b><small>${p.slot || callName(p.name)}</small>
                   </button>`,

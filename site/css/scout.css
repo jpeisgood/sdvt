@@ -153,8 +153,10 @@ code {
 .scout-grid { display: grid; gap: 16px; }
 .scout-main, .scout-side { display: grid; gap: 16px; align-content: start; min-width: 0; }
 @media (min-width: 1100px) {
-  .scout-grid { grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.65fr); align-items: start; }
+  .scout-grid { grid-template-columns: minmax(0, 1.3fr) minmax(380px, 0.7fr); align-items: start; }
   .scout-side { position: sticky; top: 16px; }
+  /* 넓은 화면: 선수 번호가 넘치면 옆으로 숨기지 말고 다음 줄로 */
+  .pad .pad__row--scroll { flex-wrap: wrap; overflow-x: visible; }
 }
 
 .set-over { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
@@ -178,6 +180,7 @@ code {
 .code-entry__row { display: flex; gap: 8px; }
 .code-input {
   flex: 1;
+  width: 0; /* 입력 칸 자체 기본 폭 때문에 카드가 옆 칸으로 밀리지 않게 */
   min-width: 0;
   min-height: 60px;
   padding: 0 16px;
@@ -202,9 +205,13 @@ code {
   75% { transform: translateX(-3px); }
 }
 .code-entry__go { min-height: 60px; }
+.code-entry__erase { min-height: 60px; padding-inline: 14px; color: var(--ink-2); }
+@media (max-width: 520px) { .code-entry__erase span { display: none; } }
 @media (max-width: 767px) { .code-entry__go { display: none; } }
 
 .code-preview { min-height: 30px; display: grid; gap: 4px; }
+/* 버튼 입력 중에는 코드 3줄(리시브·토스·공격) 자리를 미리 잡아 버튼이 아래로 밀리지 않게 */
+.code-entry.has-pad .code-preview { min-height: 84px; align-content: start; }
 .code-preview__line, .code-preview__saved { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 14.5px; line-height: 1.4; }
 .code-preview__line.is-ok { color: var(--ink); font-weight: 650; }
 .code-preview__line.is-partial { color: var(--ink-3); }
@@ -232,7 +239,7 @@ code {
 .pad__row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .pad__row--scroll { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
 .pad__row--scroll > * { flex: none; }
-.pad__label { width: 44px; flex: none; font-size: 12.5px; font-weight: 700; color: var(--ink-3); }
+.pad__label { width: 34px; flex: none; font-size: 12.5px; font-weight: 700; color: var(--ink-3); }
 .pad__btn {
   min-width: 48px;
   min-height: 48px;
@@ -256,7 +263,7 @@ code {
 .pad__btn small { font-size: 11px; font-weight: 600; color: var(--ink-3); }
 .pad__btn b { font-family: var(--font-code); font-size: 17px; }
 .pad__btn[aria-pressed='true'] { border-color: var(--neon); box-shadow: 0 0 0 2px var(--neon), 0 0 14px var(--neon-glow); }
-.pad__btn--num { min-width: 52px; }
+.pad__btn--num { min-width: 48px; padding-inline: 6px; }
 .pad__btn--num b { font-family: var(--font-sport); font-size: 19px; color: var(--team-orange); }
 .pad__btn--skill { min-width: 56px; }
 .pad__btn--effect { min-width: 76px; max-width: 120px; }
@@ -322,10 +329,10 @@ code {
 .tok { display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border-radius: 8px; font-size: 13px; font-weight: 700; background: var(--surface-2); }
 .tok--key { color: var(--navy-950); background: var(--team-orange); }
 .tok--opt { color: var(--ink-3); background: transparent; border: 1px dashed var(--hairline-2); }
-.code-guide__table { font-size: 12.5px; }
-.code-guide__table th, .code-guide__table td { padding: 6px 5px; text-align: center; }
+.code-guide__table { font-size: 11.5px; }
+.code-guide__table th, .code-guide__table td { padding: 6px 3px; text-align: center; }
 .code-guide__table tbody th { text-align: left; white-space: nowrap; }
-.code-guide__table td { color: var(--ink-2); word-break: keep-all; }
+.code-guide__table td { color: var(--ink-2); word-break: keep-all; overflow-wrap: normal; } /* 좁아도 낱말 중간에서 끊지 않는다 */
 .code-guide__ex { display: grid; gap: 6px; font-size: 13.5px; color: var(--ink-2); }
 .code-guide__ex code { margin-right: 4px; }
 
