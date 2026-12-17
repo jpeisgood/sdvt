@@ -49,7 +49,7 @@ function renderPage(route) {
     case 'match':
       return html`<${MatchPage} route=${route} />`;
     case 'feedback':
-      return html`<${FeedbackPage} />`;
+      return html`<${FeedbackPage} route=${route} />`;
     case 'photos':
       return html`<${PhotosPage} route=${route} />`;
     case 'admin':

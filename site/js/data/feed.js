@@ -81,8 +81,8 @@ export function saveLog(form, existing = null) {
   return row.id;
 }
 
-function softDelete(key, id, label) {
-  if (!needReady()) return;
+export function softDelete(key, id, label, ready = needReady) {
+  if (!ready()) return;
   const patch = { deleted_at: now(), deleted_by: myId() };
   patchLocal(key, id, patch);
   queueOp({ kind: 'feed.update', key, id, patch });

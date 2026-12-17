@@ -3,7 +3,8 @@
 // 코드 모양: [a]<등번호><기술>[T]<평가>[구역]
 //   a      상대 팀 (없으면 우리 팀). 한글 자판이면 'ㅁ'으로 쳐도 된다.
 //   등번호  0~99. 모르면 빼도 된다. 우리 서브는 서브 순서를 넣었으면 자동으로 채운다.
-//   기술    S 서브 · R 리시브 · E 토스 · A 공격 · B 블로킹 · D 디그 · F 프리볼
+//   기술    S 서브 · R 리시브 · E 토스 · A 공격 · B 블로킹 · D 디그
+//          (F 프리볼은 2026-12-17부터 입력하지 않는다. 예전 기록을 보여 주려고 이름과 통계만 남겨 둔다)
 //   T      팁 (공격에만)
 //   평가    # 최고·득점 · + 좋음 · ! 보통 · - 나쁨 · / 넘어감·막힘 · = 실패·실점
 //   구역    1~9 공이 떨어진 곳 (도어락 번호, 서브와 공격에만)
@@ -13,7 +14,8 @@
 //
 // 점수는 저장하지 않고, 기록을 순서대로 다시 계산해서 만든다 (replayMatch).
 
-export const SKILLS = ['S', 'R', 'E', 'A', 'B', 'D', 'F'];
+export const SKILLS = ['S', 'R', 'E', 'A', 'B', 'D', 'F']; // 통계·예전 기록용 (F 포함)
+export const INPUT_SKILLS = ['S', 'R', 'E', 'A', 'B', 'D']; // 버튼·코드표·입력에 쓰는 기술
 export const EFFECTS = ['#', '+', '!', '-', '/', '='];
 
 export const SKILL_NAME = { S: '서브', R: '리시브', E: '토스', A: '공격', B: '블로킹', D: '디그', F: '프리볼' };
@@ -178,8 +180,9 @@ export function parseCode(raw) {
   if (!skill) {
     if (tip) return { ...parts, ok: false, error: 'T(팁)는 공격 A 뒤에 붙여요. 예: 5AT#' };
     if (effect || zone) return { ...parts, ok: false, error: '기술 글자가 빠졌어요. 예: 7S#' };
-    return { ...parts, ok: false, partial: true, error: '기술: S 서브 · R 리시브 · E 토스 · A 공격 · B 블로킹 · D 디그 · F 프리볼' };
+    return { ...parts, ok: false, partial: true, error: '기술: S 서브 · R 리시브 · E 토스 · A 공격 · B 블로킹 · D 디그' };
   }
+  if (skill === 'F') return { ...parts, ok: false, error: '프리볼(F)은 기록하지 않아요. 기술: S · R · E · A · B · D' };
   if (tip && skill !== 'A') return { ...parts, ok: false, error: 'T(팁)는 공격(A)에만 붙여요.' };
   if (!effect) {
     if (zone) return { ...parts, ok: false, error: '평가 기호가 빠졌어요. 구역 번호는 평가 다음에 적어요.' };

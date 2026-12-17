@@ -1,4 +1,5 @@
 // 공통 화면 부품
+import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { html, cx } from '../lib/html.js';
 import { Icon } from './icons.js';
@@ -88,6 +89,26 @@ export function Empty({ icon = 'ball', title, text, children }) {
 }
 
 /** 아래(휴대폰) 또는 오른쪽(PC)에서 열리는 시트 */
+/**
+ * body 바로 아래에 그리기. 페이지 층이 transform으로 움직여도 position:fixed 창이 화면 기준으로 뜨게.
+ */
+export function Portal({ children }) {
+  const host = useRef(null);
+  if (!host.current) host.current = document.createElement('div');
+  useEffect(() => {
+    const el = host.current;
+    document.body.appendChild(el);
+    return () => {
+      render(null, el);
+      el.remove();
+    };
+  }, []);
+  useEffect(() => {
+    render(children, host.current);
+  });
+  return null;
+}
+
 export function Sheet({ title, onClose, children, footer, labelledBy, wide }) {
   const ref = useRef(null);
   useEffect(() => {

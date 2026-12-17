@@ -1,15 +1,16 @@
 // 키보드 코드 기록 부품 (친선경기와 리시브·토스·공격 화면이 함께 쓴다)
 // B 등급(기록): 장식 애니메이션 없음, 누르면 바로 반영, 되돌리기 항상 보임
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { html, cx } from '../lib/html.js';
 import { Icon } from '../ui/icons.js';
-import { RowSync } from '../ui/common.js';
+import { Portal, RowSync } from '../ui/common.js';
 import { recordPlays, undoLastPlay, softDeletePlay, restorePlay, toast } from '../data/store.js';
 import {
   EFFECTS,
   EFFECT_NAME,
   EFFECT_SHORT,
   SKILLS,
+  INPUT_SKILLS,
   SKILL_NAME,
   attackEfficiency,
   describePlay,
@@ -29,10 +30,26 @@ import {
   skillKeyRates,
 } from '../lib/scout.js';
 import { fmtTime } from '../lib/dates.js';
-import { callName, pct } from '../lib/util.js';
+import { pct } from '../lib/util.js';
 
 const PAD_PREF = 'sdvt.pref.scoutPad.v1';
 const AUTO_SETTER_PREF = 'sdvt.pref.autoSetter.v1';
+const GUIDE_PREF = 'sdvt.pref.guideWin.v1'; // 코드표 창: 열림, 위치
+
+function readGuidePref() {
+  try {
+    return JSON.parse(localStorage.getItem(GUIDE_PREF)) || {};
+  } catch {
+    return {};
+  }
+}
+function saveGuidePref(patch) {
+  try {
+    localStorage.setItem(GUIDE_PREF, JSON.stringify({ ...readGuidePref(), ...patch }));
+  } catch {
+    // 무시
+  }
+}
 
 function readAutoSetterPref() {
   try {
@@ -90,6 +107,11 @@ export function CodeEntry({ context, matchId = null, setNo = null, nextServer = 
   const [shake, setShake] = useState(false);
   const [last, setLast] = useState(null);
   const [padOpen, setPadOpen] = useState(readPadPref);
+  const [guideOpen, setGuideOpen] = useState(() => readGuidePref().open === true);
+  function toggleGuide(next = !guideOpen) {
+    setGuideOpen(next);
+    saveGuidePref({ open: next });
+  }
   const inputRef = useRef(null);
   const pendingEnter = useRef(false);
   const isMatch = context === 'match';
@@ -344,9 +366,14 @@ export function CodeEntry({ context, matchId = null, setNo = null, nextServer = 
     </div>
 
     <div class="code-entry__tools">
-      <button type="button" class="btn btn--sm btn--ghost" aria-expanded=${String(padOpen)} onClick=${() => setPadOpen(!padOpen)}>
-        <${Icon} name=${padOpen ? 'close' : 'plus'} size=${16} /> ${padOpen ? '버튼 입력 닫기' : '버튼으로 입력'}
-      </button>
+      <div class="code-entry__toggles">
+        <button type="button" class="btn btn--sm btn--ghost" aria-expanded=${String(padOpen)} onClick=${() => setPadOpen(!padOpen)}>
+          <${Icon} name=${padOpen ? 'close' : 'plus'} size=${16} /> ${padOpen ? '버튼 입력 닫기' : '버튼으로 입력'}
+        </button>
+        <button type="button" class=${cx('btn btn--sm btn--ghost code-entry__guide', guideOpen && 'is-on')} aria-pressed=${String(guideOpen)} onClick=${() => toggleGuide()} title="코드표 창을 열고 닫아요">
+          <${Icon} name="key" size=${16} /> 코드표
+        </button>
+      </div>
       ${court
         ? html`<label class="check-line">
             <input type="checkbox" checked=${autoSetter} onChange=${(e) => setAutoSetter(e.currentTarget.checked)} />
@@ -377,14 +404,16 @@ export function CodeEntry({ context, matchId = null, setNo = null, nextServer = 
                     title=${p.name || `${p.number}번`}
                     onClick=${() => pickJersey(p.number)}
                   >
-                    <b class="num">${p.number}</b><small>${p.slot || callName(p.name)}</small>
+                    <b class="num">${p.number}</b>
+                    ${p.name ? html`<span class="pad__name">${p.name}</span>` : null}
+                    ${p.slot ? html`<small>(${p.slot})</small>` : null}
                   </button>`,
                 )}
               </div>`
             : html`<p class="pad__note muted small">상대 등번호는 키보드로 쳐요. 몰라도 기록할 수 있어요.</p>`}
           <div class="pad__row" role="group" aria-label="기술">
             <span class="pad__label">기술</span>
-            ${SKILLS.map(
+            ${INPUT_SKILLS.map(
               (s) => html`<button type="button" key=${s} class="pad__btn pad__btn--skill" aria-pressed=${String(parts.skill === s)} onClick=${() => setPart({ skill: s })}>
                 <b>${s}</b><small>${SKILL_NAME[s]}</small>
               </button>`,
@@ -438,6 +467,98 @@ export function CodeEntry({ context, matchId = null, setNo = null, nextServer = 
         <${Icon} name="check" /> ${allOk ? `기록 (${tokens.map((t) => t.code).join(' ')})` : '코드를 입력해 주세요'}
       </button>
     </div>
+    ${guideOpen ? html`<${Portal}><${GuideWindow} isMatch=${isMatch} onClose=${() => toggleGuide(false)} /></${Portal}>` : null}
+  </section>`;
+}
+
+/** 창 위치를 화면 안으로 (머리 줄은 늘 보이게) */
+function clampPos({ x, y }, w, h) {
+  const maxX = Math.max(8, window.innerWidth - w - 8);
+  const maxY = Math.max(8, window.innerHeight - Math.min(h, 56) - 8);
+  return { x: Math.round(Math.min(Math.max(8, x), maxX)), y: Math.round(Math.min(Math.max(8, y), maxY)) };
+}
+
+/**
+ * 코드표 창: 버튼으로 열고 닫고, 머리 줄을 끌어 원하는 곳에 둔다 (위치 기억).
+ * 휴대폰 폭에서는 화면 아래에 붙는다.
+ */
+function GuideWindow({ isMatch, onClose }) {
+  const ref = useRef(null);
+  const drag = useRef(null);
+  const [pos, setPos] = useState(() => {
+    const p = readGuidePref();
+    return p.x != null && p.y != null ? { x: p.x, y: p.y } : null;
+  });
+  const posRef = useRef(pos);
+  posRef.current = pos;
+
+  useLayoutEffect(() => {
+    function fit() {
+      const el = ref.current;
+      if (!el) return;
+      const main = document.querySelector('.page')?.getBoundingClientRect();
+      // 처음 열 때는 본문 왼쪽 아래쪽(코트 그림 위)에 둔다
+      const start = posRef.current || { x: (main?.left ?? 0) + 24, y: window.innerHeight - el.offsetHeight - 24 };
+      setPos(clampPos(start, el.offsetWidth, el.offsetHeight));
+    }
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, []);
+
+  const docked = () => window.matchMedia('(max-width: 767px)').matches;
+  function move(next) {
+    const el = ref.current;
+    setPos(clampPos(next, el.offsetWidth, el.offsetHeight));
+  }
+  function onDown(e) {
+    if (e.button !== 0 || docked() || e.target.closest('button')) return;
+    const r = ref.current.getBoundingClientRect();
+    drag.current = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  }
+  function onMove(e) {
+    if (drag.current) move({ x: e.clientX - drag.current.dx, y: e.clientY - drag.current.dy });
+  }
+  function onUp() {
+    if (!drag.current) return;
+    drag.current = null;
+    if (posRef.current) saveGuidePref(posRef.current);
+  }
+  function onKey(e) {
+    const step = e.shiftKey ? 48 : 16;
+    const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+    if (!d || !posRef.current || docked()) return;
+    e.preventDefault();
+    move({ x: posRef.current.x + d[0], y: posRef.current.y + d[1] });
+    setTimeout(() => posRef.current && saveGuidePref(posRef.current), 0);
+  }
+
+  return html`<section
+    class=${cx('guide-win', !pos && 'is-measuring')}
+    role="dialog"
+    aria-modal="false"
+    aria-labelledby="guide-win-title"
+    ref=${ref}
+    style=${pos ? `left:${pos.x}px;top:${pos.y}px` : ''}
+  >
+    <div
+      class="guide-win__bar"
+      tabindex="0"
+      title="끌어서 옮겨요 (방향키로도 옮겨요)"
+      onPointerDown=${onDown}
+      onPointerMove=${onMove}
+      onPointerUp=${onUp}
+      onPointerCancel=${onUp}
+      onKeyDown=${onKey}
+    >
+      <${Icon} name="grip" size=${18} stroke=${3.2} />
+      <h2 class="guide-win__title" id="guide-win-title"><${Icon} name="key" size=${17} /> 코드표</h2>
+      <span class="guide-win__hint muted small">끌어서 옮겨요</span>
+      <button type="button" class="btn btn--ghost btn--icon" aria-label="코드표 닫기" onClick=${onClose}><${Icon} name="close" /></button>
+    </div>
+    <div class="guide-win__body"><${CodeGuide} isMatch=${isMatch} bare /></div>
   </section>`;
 }
 
@@ -524,15 +645,19 @@ const CELL = {
 };
 
 /** 코드표 */
-export function CodeGuide({ isMatch }) {
-  return html`<section class="card card--pad code-guide" aria-labelledby="guide-title">
-    <div class="card__head">
-      <h2 class="card__title" id="guide-title"><${Icon} name="key" /> 코드표</h2>
-      <span class="muted small">대소문자 상관없어요</span>
-    </div>
+/** 코드표. bare면 카드 테두리와 제목 없이 (코드표 창 안에서) */
+export function CodeGuide({ isMatch, bare = false }) {
+  return html`<section class=${cx('code-guide', !bare && 'card card--pad')} aria-labelledby=${bare ? 'guide-win-title' : 'guide-title'}>
+    ${bare
+      ? null
+      : html`<div class="card__head">
+          <h2 class="card__title" id="guide-title"><${Icon} name="key" /> 코드표</h2>
+          <span class="muted small">대소문자 상관없어요</span>
+        </div>`}
     <p class="code-guide__shape">
       ${isMatch ? html`<span class="tok tok--opt">a</span>` : null}
       <span class="tok">번호</span><span class="tok tok--key">기술</span><span class="tok tok--opt">T</span><span class="tok tok--key">평가</span><span class="tok tok--opt">구역</span>
+      ${bare ? html`<span class="muted small code-guide__case">대소문자 상관없어요</span>` : null}
     </p>
     <div class="table-scroll">
       <table class="table code-guide__table">
@@ -540,7 +665,7 @@ export function CodeGuide({ isMatch }) {
           <tr><th>기술</th>${EFFECTS.map((e) => html`<th key=${e} class=${`tone-${effectTone(e)}`}><code>${e}</code></th>`)}</tr>
         </thead>
         <tbody>
-          ${SKILLS.map(
+          ${INPUT_SKILLS.map(
             (s) => html`<tr key=${s}>
               <th scope="row"><code>${s}</code> ${SKILL_NAME[s]}</th>
               ${CELL[s].map((c, i) => html`<td key=${i}>${c}</td>`)}
@@ -620,7 +745,7 @@ export function PlayerSkillTable({ rows }) {
   return html`<div class="table-scroll">
     <table class="table player-skill-table">
       <thead>
-        <tr><th>선수</th><th>서브</th><th>리시브</th><th>토스</th><th>공격</th><th>블로킹</th><th>디그·프리볼</th></tr>
+        <tr><th>선수</th><th>서브</th><th>리시브</th><th>토스</th><th>공격</th><th>블로킹</th><th>${rows.some((r) => r.skills.F.n) ? '디그·프리볼' : '디그'}</th></tr>
       </thead>
       <tbody>
         ${rows.map((r) => {

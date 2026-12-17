@@ -9,10 +9,12 @@ import { Author, Comments, whenText } from '../ui/Comments.js';
 import { useStore, isAdmin } from '../data/store.js';
 import { saveLog, deleteLog, myId, useAuthorOf } from '../data/feed.js';
 import { fmtKoDate, todayKST } from '../lib/dates.js';
+import { navigate } from '../lib/router.js';
+import { VideoZone } from './Videos.js';
 
 const SUBNAV = [
   { id: 'logs', label: '훈련일지', icon: 'book' },
-  { id: 'video', label: '영상 분석', icon: 'video', soon: '준비 중' },
+  { id: 'video', label: '영상 분석', icon: 'video' },
 ];
 
 const LOG_FIELDS = [
@@ -36,7 +38,35 @@ export function FeedbackNotReady() {
   </div>`;
 }
 
-export function FeedbackPage() {
+export function FeedbackPage({ route }) {
+  const sub = route?.parts[1] === 'video' ? 'video' : 'logs';
+
+  return html`<div class="wrap feedback-page">
+    <${PageHead}
+      kicker="FEEDBACK ZONE"
+      title="피드백존"
+      desc=${sub === 'video' ? '영상을 장면마다 멈춰 보면서, 그 시간에 피드백을 남겨요.' : '훈련이 끝나면 일지를 쓰고, 서로 댓글로 피드백해요.'}
+    />
+
+    <nav class="subnav reveal" style="--i:2" aria-label="피드백존 메뉴">
+      ${SUBNAV.map(
+        (n) => html`<button
+          type="button"
+          key=${n.id}
+          class=${cx('subnav__item', n.id === sub && 'is-active')}
+          aria-current=${n.id === sub ? 'page' : undefined}
+          onClick=${() => n.id !== sub && navigate(n.id === 'video' ? '/feedback/video' : '/feedback')}
+        >
+          <${Icon} name=${n.icon} size=${18} /> ${n.label}
+        </button>`,
+      )}
+    </nav>
+
+    ${sub === 'video' ? html`<${VideoZone} route=${route} />` : html`<${LogsBody} />`}
+  </div>`;
+}
+
+function LogsBody() {
   const { logs, ready, loaded, me, admin } = useStore((s) => ({
     logs: s.logs,
     ready: s.feedReady,
@@ -71,28 +101,7 @@ export function FeedbackPage() {
       return next;
     });
 
-  return html`<div class="wrap feedback-page">
-    <${PageHead}
-      kicker="FEEDBACK ZONE"
-      title="피드백존"
-      desc="훈련이 끝나면 일지를 쓰고, 서로 댓글로 피드백해요."
-    />
-
-    <nav class="subnav reveal" style="--i:2" aria-label="피드백존 메뉴">
-      ${SUBNAV.map(
-        (n) => html`<button
-          type="button"
-          key=${n.id}
-          class=${cx('subnav__item', n.id === 'logs' && 'is-active')}
-          aria-current=${n.id === 'logs' ? 'page' : undefined}
-          disabled=${Boolean(n.soon)}
-        >
-          <${Icon} name=${n.icon} size=${18} /> ${n.label}
-          ${n.soon ? html`<span class="subnav__soon">${n.soon}</span>` : null}
-        </button>`,
-      )}
-    </nav>
-
+  return html`<div class="logs-body">
     ${!ready ? html`<${FeedbackNotReady} />` : null}
 
     <div class="logs-toolbar">

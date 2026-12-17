@@ -610,3 +610,46 @@
   .lr-locker__dark { display: none; }
   .lr__light { opacity: 1; }
 }
+
+/* ---------- 감독 락커 (맨 앞 칸): 남색 강철 문 + 주황 테두리, 코치 재킷 ---------- */
+.lr-locker--coach {
+  background: linear-gradient(90deg, #0C1E47 0%, #1D3B7C 14%, #27499A 50%, #1D3B7C 86%, #0C1E47 100%);
+  box-shadow: inset 0 0 0 2px var(--team-orange), inset 0 2px 0 rgba(255, 210, 170, 0.45), 0 18px 24px -16px rgba(0, 0, 0, 0.85);
+}
+.lr-locker--coach .lr-locker__box {
+  background: radial-gradient(125% 60% at 50% 0%, #FFFFFF 0%, #E3E9F4 30%, #A9B6CE 66%, #6C7A97 100%);
+  box-shadow:
+    inset 0 10px 14px -8px rgba(5, 15, 45, 0.75),
+    inset 7px 0 10px -7px rgba(5, 15, 45, 0.6),
+    inset -7px 0 10px -7px rgba(5, 15, 45, 0.6),
+    inset 0 -6px 10px -6px rgba(5, 15, 45, 0.65);
+}
+.lr-locker--coach .lr-locker__led { background: #F3F7FF; box-shadow: 0 0 10px 3px rgba(190, 210, 255, 0.8); }
+.lr-locker--coach .lr-locker__hang .jersey { filter: drop-shadow(0 6px 6px rgba(5, 15, 45, 0.5)); }
+.lr-locker--coach .lr-locker__plate { background: var(--team-orange); border-color: #FFB57A; color: #2A1200; }
+/* 문 위 작은 "감독" 이름표 */
+.lr-locker__tag {
+  position: absolute;
+  z-index: 2;
+  top: -9%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 7px;
+  border-radius: 3px;
+  background: var(--team-orange);
+  color: #2A1200;
+  font-weight: 800;
+  font-size: clamp(9px, 0.8cqi, 13px);
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  box-shadow: 0 0 12px rgba(255, 122, 26, 0.55);
+}
+.lr-locker--coach.is-empty .lr-locker__hang { opacity: 0.55; }
+.lr-locker--coach.is-empty .lr-locker__plate { background: #0D1C3B; color: var(--orange-soft); border-style: dashed; }
+.lr-locker--coach.is-selected { box-shadow: inset 0 0 0 2px var(--team-orange), 0 0 0 3px var(--neon), 0 0 22px var(--neon-glow), 0 18px 24px -16px rgba(0, 0, 0, 0.85); }
+
+.roster-card--coach { border-color: rgba(255, 122, 26, 0.45); background: linear-gradient(120deg, rgba(255, 122, 26, 0.1), transparent 60%), var(--card); }
+.roster-card--coach .roster-card__name { align-items: center; }
+.roster-card--coach .roster-card__meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip--coach { color: #2A1200; background: var(--team-orange); font-weight: 700; }

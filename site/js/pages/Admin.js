@@ -8,6 +8,7 @@ import { ROLE_LABEL, CONFIG } from '../config.js';
 import { fmtDot, fmtTime, todayKST, toKSTDate, schoolGrade } from '../lib/dates.js';
 import { isOnTarget, landZone } from '../data/stats.js';
 import { SKILL_NAME, EFFECT_SHORT, SLOTS, describePlay, normalizeLineup } from '../lib/scout.js';
+import { CoachAdminCard } from './Coach.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 헷갈리는 0/O, 1/I 제외
 
@@ -432,6 +433,10 @@ function Exports({ players, serves, attendance, matches = [], plays = [], feed =
           photo_albums: strip(feed.albums || []),
           photos: strip(feed.photos || []),
           photo_likes: strip(feed.likes || []),
+          // 감독 락커·영상 분석 (영상 파일은 들어가지 않아요)
+          staff: strip(feed.staff || []),
+          videos: strip(feed.videos || []),
+          video_notes: strip(feed.videoNotes || []),
         },
         null,
         2,
@@ -472,7 +477,7 @@ function SafetyCard() {
 }
 
 export function AdminPage() {
-  const { admin, players, serves, attendance, matches, plays, logs, comments, albums, photos, likes, mode, meId } = useStore((s) => ({
+  const { admin, players, serves, attendance, matches, plays, logs, comments, albums, photos, likes, staff, videos, videoNotes, mode, meId } = useStore((s) => ({
     admin: isAdmin(s),
     players: s.players,
     serves: s.serves,
@@ -484,6 +489,9 @@ export function AdminPage() {
     albums: s.albums,
     photos: s.photos,
     likes: s.likes,
+    staff: s.staff,
+    videos: s.videos,
+    videoNotes: s.videoNotes,
     mode: s.mode,
     meId: s.auth.userId,
   }));
@@ -503,9 +511,10 @@ export function AdminPage() {
       desc=${mode === 'demo' ? '미리보기 모드예요. 여기서 바꾼 내용은 저장되지 않아요.' : '팀원 권한, 초대코드, 백업을 관리해요.'}
     />
     <div class="admin__grid">
+      <${CoachAdminCard} />
       <${Members} players=${players} meId=${meId} />
       <${Invites} />
-      <${Exports} players=${players} serves=${serves} attendance=${attendance} matches=${matches} plays=${plays} feed=${{ logs, comments, albums, photos, likes }} mode=${mode} />
+      <${Exports} players=${players} serves=${serves} attendance=${attendance} matches=${matches} plays=${plays} feed=${{ logs, comments, albums, photos, likes, staff, videos, videoNotes }} mode=${mode} />
       <${SafetyCard} />
     </div>
   </div>`;

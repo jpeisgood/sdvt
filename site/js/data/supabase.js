@@ -7,7 +7,7 @@ import { CONFIG } from '../config.js';
 
 const PAGE = 1000;
 // 피드백존·포토존 표 (저장 대기열이 이 표에만 쓰게 제한)
-const FEED_TABLE_OF = { logs: 'training_logs', comments: 'comments', albums: 'photo_albums', photos: 'photos' };
+const FEED_TABLE_OF = { logs: 'training_logs', comments: 'comments', albums: 'photo_albums', photos: 'photos', videos: 'videos', videoNotes: 'video_notes' };
 
 function emailOf(username) {
   return `${String(username).trim().toLowerCase()}@${CONFIG.AUTH_EMAIL_DOMAIN}`;
@@ -175,6 +175,80 @@ export function createSupabaseBackend() {
       }
     },
 
+    /** 감독 락커와 영상 분석 자료. 표가 아직 없으면(0004 설치 전) ready:false */
+    async fetchMedia() {
+      try {
+        const [staff, videos, videoNotes] = await Promise.all([
+          fetchAll(() => sb.from('staff').select('*').order('created_at').order('id')),
+          fetchAll(() => sb.from('videos').select('*').order('created_at').order('id')),
+          fetchAll(() => sb.from('video_notes').select('*').order('created_at').order('id')),
+        ]);
+        return { ready: true, staff, videos, videoNotes };
+      } catch (error) {
+        if (isMissingTable(error)) return { ready: false, staff: [], videos: [], videoNotes: [] };
+        throw error;
+      }
+    },
+
+    /** 저장 공간을 얼마나 썼는지 (바이트). 알 수 없으면 null */
+    async storageUsed() {
+      const { data, error } = await sb.rpc('storage_used_bytes');
+      if (error || data == null) return null;
+      return Number(data);
+    },
+
+    /** 감독 락커 저장 (처음이면 새 줄) */
+    async saveStaff(row) {
+      const { id, created_at, updated_at, ...fields } = row;
+      const q = id ? sb.from('staff').update(fields).eq('id', id) : sb.from('staff').insert(fields);
+      const { data, error, status } = await q.select().single();
+      if (error) throw classify(error, status);
+      return data;
+    },
+
+    /** 감독님 사진: 선수 사진과 같은 비공개 저장소의 staff/ 폴더 */
+    async uploadStaffPhoto(staffId, blob) {
+      const path = `staff/${staffId}/${Date.now()}.jpg`;
+      const { error } = await sb.storage.from('player-photos').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+      if (error) throw userError(`사진을 올리지 못했어요. (${error.message})`);
+      return path;
+    },
+
+    /** 영상 올리기: <내 id>/<영상 id>.mp4 + 목록 그림 .jpg (같은 파일을 다시 보내도 한 번만 저장) */
+    async uploadTeamVideo(userId, videoId, video, poster) {
+      const path = `${userId}/${videoId}.mp4`;
+      const posterPath = poster ? `${userId}/${videoId}.jpg` : null;
+      const put = async (p, blob, type) => {
+        const { error } = await sb.storage.from('team-videos').upload(p, blob, { contentType: type, upsert: false });
+        if (error && !/already exists|duplicate/i.test(error.message || '')) {
+          throw userError(/exceeded|too large|maximum/i.test(error.message || '')
+            ? '영상 파일이 너무 커요. 더 짧게 잘라서 올려 주세요.'
+            : `영상을 올리지 못했어요. (${error.message})`);
+        }
+      };
+      await put(path, video, 'video/mp4');
+      if (poster) await put(posterPath, poster, 'image/jpeg').catch(() => null);
+      return { path, poster_path: posterPath };
+    },
+
+    /** 영상·목록 그림 주소 여러 개 한 번에 (2시간짜리 임시 주소) */
+    async teamVideoUrls(paths) {
+      const out = {};
+      for (let i = 0; i < paths.length; i += 100) {
+        const chunk = paths.slice(i, i + 100);
+        const { data, error } = await sb.storage.from('team-videos').createSignedUrls(chunk, 7200);
+        if (error) continue;
+        for (const d of data || []) if (d.signedUrl && d.path) out[d.path] = d.signedUrl;
+      }
+      return out;
+    },
+
+    /** 감독님만: 이미 삭제 표시한 영상의 파일을 완전히 지우기 (정보 줄은 남김) */
+    async removeVideoFiles(paths) {
+      const { error } = await sb.storage.from('team-videos').remove(paths.filter(Boolean));
+      if (error) throw userError(`파일을 지우지 못했어요. (${error.message})`);
+    },
+
     /** 포토존 사진 올리기: <내 id>/<사진 id>.jpg (같은 파일을 다시 보내도 한 번만 저장) */
     async uploadTeamPhoto(userId, photoId, blob) {
       const path = `${userId}/${photoId}.jpg`;
@@ -296,7 +370,7 @@ export function createSupabaseBackend() {
     },
 
     /** 다른 기기에서 생긴 변화 받기 */
-    subscribe({ onServe, onAttendance, onPlayer, onPlay, onMatch, onFeed, onStatus }) {
+    subscribe({ onServe, onAttendance, onPlayer, onPlay, onMatch, onFeed, onStaff, onStatus }) {
       const channel = sb
         .channel('sdvt-live')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'serve_events' }, (p) => onServe?.(p.eventType, p.new, p.old))
@@ -315,10 +389,18 @@ export function createSupabaseBackend() {
         feed = feed.on('postgres_changes', { event: '*', schema: 'public', table }, (p) => onFeed?.(table, p.eventType, p.new, p.old));
       }
       feed.subscribe();
+      // 감독 락커·영상 분석도 따로 연결한다 (0004 설치 전이어도 다른 실시간 반영은 그대로)
+      const media = sb
+        .channel('sdvt-media')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'videos' }, (p) => onFeed?.('videos', p.eventType, p.new, p.old))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'video_notes' }, (p) => onFeed?.('video_notes', p.eventType, p.new, p.old))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'staff' }, (p) => onStaff?.(p.eventType, p.new, p.old))
+        .subscribe();
       return () => {
         sb.removeChannel(channel);
         sb.removeChannel(scout);
         sb.removeChannel(feed);
+        sb.removeChannel(media);
       };
     },
 

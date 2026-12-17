@@ -13,7 +13,6 @@ import { fmtKoDate, todayKST } from '../lib/dates.js';
 import { onLinkClick } from '../lib/router.js';
 import {
   CodeEntry,
-  CodeGuide,
   DeletedPlays,
   Insights,
   LinkStatsCard,
@@ -64,7 +63,6 @@ function ReceiveRecord() {
       ? html`<div class="card card--pad notice notice--warn"><${Icon} name="alert" /><div><p><b>코드 기록 표가 아직 없어요.</b></p><p class="muted small">감독님이 README의 "8단계. 친선경기·코드 기록 표 추가"를 마치면 기록할 수 있어요.</p></div></div>`
       : null}
     <div class="scout-grid">
-      <div class="scout-main">
         ${ready
           ? html`<${LineupCard}
               key=${lastRow?.id || 'none'}
@@ -98,8 +96,6 @@ function ReceiveRecord() {
             : html`<p class="muted small">리시브 → 토스 → 공격을 <code>3R#5E+7A#3</code>처럼 이어서 쳐요. 하나씩 <code>5R+</code>처럼 쳐도 돼요.</p>`}
           <${DeletedPlays} plays=${todayPlays} playerOf=${playerOf} canEdit=${true} />
         </section>
-      </div>
-      <aside class="scout-side"><${CodeGuide} isMatch=${false} /></aside>
     </div>
   </div>`;
 }

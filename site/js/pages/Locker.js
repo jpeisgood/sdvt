@@ -12,6 +12,8 @@ import { navigate, back, onLinkClick } from '../lib/router.js';
 import { POSITIONS, CONFIG } from '../config.js';
 import { shrinkImage } from '../lib/util.js';
 import { TaggedPhotos } from './Photos.js';
+import { CoachLocker, CoachRosterCard, CoachSheet } from './Coach.js';
+import { headCoach } from '../data/media.js';
 
 function Hanger() {
   return html`<svg class="lr-locker__hanger" viewBox="0 0 120 40" aria-hidden="true">
@@ -98,13 +100,19 @@ function RoomGeometry() {
 }
 
 /** 락커룸 장면: 왼쪽 무리 + 가운데 팀 로고 + 오른쪽 무리 */
-function LockerScene({ players, selectedId, onOpen }) {
+function LockerScene({ players, selectedId, onOpen, coach = null, showCoach = false, coachSelected = false, onCoach }) {
   const n = players.length;
   const leftN = Math.floor(n / 2);
   const left = players.slice(0, leftN);
   const right = players.slice(leftN);
-  const lockerW = Math.min(5, 84 / Math.max(n, 1)); // 방 너비 대비 % (17명이면 5%)
-  const cols = [left.length ? `repeat(${left.length}, var(--lw))` : '', 'var(--ew)', right.length ? `repeat(${right.length}, var(--lw))` : '']
+  const lockerW = Math.min(5, 84 / Math.max(n + (showCoach ? 1.3 : 0), 1)); // 방 너비 대비 % (17명이면 5%)
+  const shift = showCoach ? 1 : 0; // 감독 락커가 맨 앞이면 선수 락커 등장 순서를 한 칸 뒤로
+  const cols = [
+    showCoach ? 'var(--cw)' : '',
+    left.length ? `repeat(${left.length}, var(--lw))` : '',
+    'var(--ew)',
+    right.length ? `repeat(${right.length}, var(--lw))` : '',
+  ]
     .filter(Boolean)
     .join(' ');
   const scrollerRef = useRef(null);
@@ -135,7 +143,7 @@ function LockerScene({ players, selectedId, onOpen }) {
   return html`<section class="cover cover--locker" aria-label="락커룸 장면">
     <${CoverBar} />
     <div class="lr__scroller" ref=${scrollerRef} onPointerDown=${markTouched} onWheel=${markTouched} onFocusIn=${markTouched}>
-      <div class="lr__room" style=${`--lw:${lockerW}%; --ew:11%; --cols:${cols}`}>
+      <div class="lr__room" style=${`--lw:${lockerW}%; --cw:${(lockerW * 1.3).toFixed(2)}%; --ew:11%; --cols:${cols}`}>
         <${RoomGeometry} />
         <div class="lr__lights" aria-hidden="true">
           ${LIGHTS.map(
@@ -144,13 +152,14 @@ function LockerScene({ players, selectedId, onOpen }) {
           ${[16, 37, 63, 84].map((x, i) => html`<span class="lr__vent" key=${`v${i}`} style=${`left:${x}%`}></span>`)}
         </div>
         <div class="lr__lockers" style=${`grid-template-columns:${cols}`}>
-          ${left.map((p, i) => html`<${SceneLocker} key=${p.id} player=${p} index=${i} selected=${selectedId === p.id} onOpen=${onOpen} />`)}
+          ${showCoach ? html`<${CoachLocker} coach=${coach} selected=${coachSelected} onOpen=${onCoach} />` : null}
+          ${left.map((p, i) => html`<${SceneLocker} key=${p.id} player=${p} index=${shift + i} selected=${selectedId === p.id} onOpen=${onOpen} />`)}
           <div class="lr__emblem" aria-hidden="true">
             <img class="lr__emblem-logo" src="./assets/team-logo.png" alt="" width="220" height="178" decoding="async" />
             <span class="lr__emblem-bar"></span>
           </div>
           ${right.map(
-            (p, i) => html`<${SceneLocker} key=${p.id} player=${p} index=${leftN + i} selected=${selectedId === p.id} onOpen=${onOpen} />`,
+            (p, i) => html`<${SceneLocker} key=${p.id} player=${p} index=${shift + leftN + i} selected=${selectedId === p.id} onOpen=${onOpen} />`,
           )}
         </div>
         <div class="lr__bench" aria-hidden="true"><span class="lr__bench-top"></span><span class="lr__bench-legs"></span></div>
@@ -474,7 +483,13 @@ function PlayerSheet({ player, players, serves, admin, startEditing }) {
 }
 
 export function LockerPage({ route }) {
-  const { players, serves, admin } = useStore((s) => ({ players: s.players, serves: s.serves, admin: isAdmin(s) }));
+  const { players, serves, admin, coach, mediaReady } = useStore((s) => ({
+    players: s.players,
+    serves: s.serves,
+    admin: isAdmin(s),
+    coach: headCoach(s),
+    mediaReady: s.mediaReady,
+  }));
   const [tab, setTab] = useState('active');
 
   const withGrade = useMemo(
@@ -489,12 +504,23 @@ export function LockerPage({ route }) {
   const shown = tab === 'active' ? active : others;
 
   const param = route.parts[1];
-  const selected = param && param !== 'new' ? players.find((p) => p.id === param) : null;
+  const selected = param && param !== 'new' && param !== 'coach' ? players.find((p) => p.id === param) : null;
   const creating = param === 'new' && admin;
+  const coachOpen = param === 'coach';
+  const showCoach = Boolean(coach) || (admin && mediaReady); // 비어 있으면 감독님에게만 "채우기" 칸
   const open = (pl) => navigate(`/locker/${pl.id}`);
+  const openCoach = () => navigate('/locker/coach');
 
   return html`<div class="locker-page">
-    <${LockerScene} players=${active} selectedId=${selected?.id} onOpen=${open} />
+    <${LockerScene}
+      players=${active}
+      selectedId=${selected?.id}
+      onOpen=${open}
+      coach=${coach}
+      showCoach=${showCoach}
+      coachSelected=${coachOpen}
+      onCoach=${openCoach}
+    />
 
     <section class="wrap roster" id="roster" tabindex="-1" aria-labelledby="roster-title">
       <div class="roster__head">
@@ -516,8 +542,11 @@ export function LockerPage({ route }) {
           ${admin ? html`<a class="btn btn--primary" href="#/locker/new" onClick=${onLinkClick}><${Icon} name="plus" /> 새 선수</a>` : null}
         </div>
       </div>
-      ${shown.length
-        ? html`<ul class="roster__grid">${shown.map((p) => html`<${RosterCard} key=${p.id} player=${p} onOpen=${open} />`)}</ul>`
+      ${shown.length || (tab === 'active' && showCoach)
+        ? html`<ul class="roster__grid">
+            ${tab === 'active' && showCoach ? html`<${CoachRosterCard} coach=${coach} onOpen=${openCoach} />` : null}
+            ${shown.map((p) => html`<${RosterCard} key=${p.id} player=${p} onOpen=${open} />`)}
+          </ul>`
         : html`<div class="card">
             <${Empty}
               icon="locker"
@@ -531,5 +560,6 @@ export function LockerPage({ route }) {
       ? html`<${PlayerSheet} key=${selected.id} player=${selected} players=${players} serves=${serves} admin=${admin} />`
       : null}
     ${creating ? html`<${PlayerSheet} key="new" player=${null} players=${players} serves=${serves} admin=${admin} startEditing />` : null}
+    ${coachOpen ? html`<${CoachSheet} />` : null}
   </div>`;
 }

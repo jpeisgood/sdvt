@@ -37,6 +37,12 @@ let state = {
   people: [], // 팀원 이름 (id, display_name, player_id, role)
   feedReady: true, // 0003 설치 전이면 false
   feedLoaded: false,
+  // 감독 락커·영상 분석 (0004)
+  staff: [], // 감독 락커 (사진, 이름, 한마디)
+  videos: [],
+  videoNotes: [], // 영상 시간 피드백
+  mediaReady: true, // 0004 설치 전이면 false
+  storageUsed: null, // 저장 공간 쓴 양 (바이트)
   sync: { pending: 0, failed: 0, lastError: null },
   online: navigator.onLine,
   realtime: 'off',
@@ -360,7 +366,14 @@ function mergeMatches(serverRows) {
 }
 
 // 피드백존·포토존: 표 이름 ↔ 상태 이름
-export const FEED_TABLES = { training_logs: 'logs', comments: 'comments', photo_albums: 'albums', photos: 'photos' };
+export const FEED_TABLES = {
+  training_logs: 'logs',
+  comments: 'comments',
+  photo_albums: 'albums',
+  photos: 'photos',
+  videos: 'videos',
+  video_notes: 'videoNotes',
+};
 const FEED_KEYS = Object.values(FEED_TABLES);
 const likeKey = (l) => `${l.photo_id}|${l.user_id}`;
 const byCreated = (a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0);
@@ -388,15 +401,40 @@ function mergeFeed(data) {
   return next;
 }
 
-/** 피드백존·포토존 자료 받기 (표가 아직 없으면 feedReady:false) */
+/** 피드백존·포토존·감독 락커·영상 자료 받기 (표가 아직 없으면 feedReady / mediaReady: false) */
 export async function loadFeed() {
   if (!backend.fetchFeed) return;
   try {
-    const data = await backend.fetchFeed({ dataset: state.demo?.dataset });
-    setState({ ...mergeFeed(data), people: data.people || [], feedReady: data.ready !== false, feedLoaded: true });
+    const dataset = state.demo?.dataset;
+    const [data, media] = await Promise.all([
+      backend.fetchFeed({ dataset }),
+      backend.fetchMedia ? backend.fetchMedia({ dataset }).catch(() => null) : null,
+    ]);
+    const m = media || { ready: false, staff: [], videos: [], videoNotes: [] };
+    setState({
+      ...mergeFeed({ ...data, videos: m.videos, videoNotes: m.videoNotes }),
+      people: data.people || [],
+      staff: m.staff || [],
+      feedReady: data.ready !== false,
+      mediaReady: media ? media.ready !== false : state.mediaReady,
+      feedLoaded: true,
+    });
   } catch {
     setState({ feedLoaded: true });
   }
+}
+
+/** 저장 공간 쓴 양 다시 받기 */
+export async function refreshStorageUsed() {
+  if (!backend.storageUsed) return;
+  const used = await backend.storageUsed().catch(() => null);
+  setState({ storageUsed: used });
+}
+
+function onStaffChange(type, row, old) {
+  const r = type === 'DELETE' ? old : row;
+  if (!r?.id) return;
+  setState((s) => ({ staff: type === 'DELETE' ? s.staff.filter((x) => x.id !== r.id) : upsertBy(s.staff, row, (x) => x.id) }));
 }
 
 function onFeedChange(table, type, row, old) {
@@ -513,6 +551,10 @@ function resetSession() {
     photos: [],
     likes: [],
     people: [],
+    staff: [],
+    videos: [],
+    videoNotes: [],
+    storageUsed: null,
     feedLoaded: false,
     realtime: 'off',
   });
@@ -619,6 +661,7 @@ function startLive() {
       setState((s) => ({ matches: upsertBy(s.matches, { ...row, _sync: 'saved' }, (m) => m.id).sort(byMatchDate) }));
     },
     onFeed: onFeedChange,
+    onStaff: onStaffChange,
     onStatus(status) {
       setState({ realtime: status === 'SUBSCRIBED' ? 'on' : 'off' });
     },

@@ -13,7 +13,6 @@ import { fmtKoDate, todayKST } from '../lib/dates.js';
 import { navigate, onLinkClick } from '../lib/router.js';
 import {
   CodeEntry,
-  CodeGuide,
   DeletedPlays,
   Insights,
   LinkStatsCard,
@@ -419,7 +418,6 @@ function MatchDetail({ id }) {
     ${tab === 'stats'
       ? html`<${MatchAnalysis} match=${match} replay=${replay} plays=${matchPlays} players=${players} />`
       : html`<div class="scout-grid">
-          <div class="scout-main">
             ${recorder && !match.finished_at && cur?.over && startingSet == null
               ? html`<div class=${cx('card card--pad set-over', `won-${cur.winner}`)} role="status">
                   <${Icon} name=${cur.winner === 'us' ? 'sparkle' : 'whistle'} />
@@ -494,8 +492,6 @@ function MatchDetail({ id }) {
                   </p>`
                 : null}
             </section>
-          </div>
-          ${recorder ? html`<aside class="scout-side"><${CodeGuide} isMatch /></aside>` : null}
         </div>`}
 
     ${editing

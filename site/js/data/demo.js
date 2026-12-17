@@ -309,6 +309,8 @@ export function createDemoBackend() {
   ];
   let rosterPromise = null;
   const photoUrls = new Map(); // 미리보기에서 올린 사진·샘플 사진 주소 (새로고침하면 사라짐)
+  let demoStaff = null; // 미리보기에서 고친 감독 락커
+  let demoUsed = 0; // 미리보기에서 올린 영상 크기
   const roster = () => {
     if (!rosterPromise) rosterPromise = loadLocalRoster();
     return rosterPromise;
@@ -348,6 +350,69 @@ export function createDemoBackend() {
       return { ready: true, ...feed };
     },
 
+    /** 감독 락커·영상: 샘플 기록이면 샘플 감독 락커, 영상은 미리보기에서 올린 것만 (새로고침하면 사라짐) */
+    async fetchMedia({ dataset } = {}) {
+      await wait(100);
+      if (dataset !== 'sample') return { ready: true, staff: demoStaff ? [{ ...demoStaff }] : [], videos: [], videoNotes: [] };
+      const staff = demoStaff || {
+        id: 'sample-coach',
+        role: 'head_coach',
+        name: '이도윤',
+        message: '끝까지 공을 보는 팀이 이긴다.',
+        photo_path: null,
+        created_at: '2026-03-02T08:00:00Z',
+        updated_at: '2026-03-02T08:00:00Z',
+        deleted_at: null,
+      };
+      return { ready: true, staff: [{ ...staff }], videos: [], videoNotes: [] };
+    },
+
+    async saveStaff(row) {
+      await wait(200);
+      const at = new Date().toISOString();
+      demoStaff = { role: 'head_coach', photo_path: null, created_at: at, deleted_at: null, ...(demoStaff || {}), ...row, id: row.id || demoStaff?.id || `local-${uuid().slice(0, 8)}`, updated_at: at };
+      return { ...demoStaff };
+    },
+
+    async uploadStaffPhoto(staffId, blob) {
+      await wait(200);
+      const path = `staff/${staffId}/${Date.now()}.jpg`;
+      photoUrls.set(path, URL.createObjectURL(blob));
+      return path;
+    },
+
+    async uploadTeamVideo(userId, videoId, video, poster) {
+      await wait(400);
+      const path = `${userId}/${videoId}.mp4`;
+      photoUrls.set(path, URL.createObjectURL(video));
+      let posterPath = null;
+      if (poster) {
+        posterPath = `${userId}/${videoId}.jpg`;
+        photoUrls.set(posterPath, URL.createObjectURL(poster));
+      }
+      demoUsed += video.size + (poster?.size || 0);
+      return { path, poster_path: posterPath };
+    },
+
+    async teamVideoUrls(paths) {
+      const out = {};
+      for (const p of paths) if (photoUrls.has(p)) out[p] = photoUrls.get(p);
+      return out;
+    },
+
+    async removeVideoFiles(paths) {
+      await wait(200);
+      for (const p of paths) {
+        if (!p || !photoUrls.has(p)) continue;
+        URL.revokeObjectURL(photoUrls.get(p));
+        photoUrls.delete(p);
+      }
+    },
+
+    async storageUsed() {
+      return 312 * 1024 * 1024 + demoUsed; // 미리보기: 사진이 이미 312MB 있다고 치고
+    },
+
     async uploadTeamPhoto(userId, photoId, blob) {
       await wait(250);
       const path = `${userId}/${photoId}.jpg`;
@@ -380,8 +445,8 @@ export function createDemoBackend() {
       throw Object.assign(new Error('미리보기 모드에서는 사진을 올릴 수 없어요. Supabase를 연결하면 올릴 수 있어요.'), { user: true });
     },
 
-    async photoUrl() {
-      return null;
+    async photoUrl(path) {
+      return (path && photoUrls.get(path)) || null;
     },
 
     admin: {

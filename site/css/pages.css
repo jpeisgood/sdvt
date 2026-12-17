@@ -742,3 +742,24 @@
 .plan-list li { display: flex; align-items: flex-start; gap: 12px; font-size: 15px; color: var(--ink-2); }
 .plan-list__icon { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 10px; color: #B9CBFF; background: rgba(31, 79, 209, 0.3); }
 .soon__now { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; border-top: 1px solid var(--hairline); }
+
+/* ---------- 감독 락커 카드와 고치기 ---------- */
+.coach-profile__hero { background: linear-gradient(135deg, #14306B, #0A1C4A 70%); box-shadow: inset 0 0 0 1px rgba(255, 122, 26, 0.45); }
+.coach-profile__photo { box-shadow: 0 0 0 3px var(--team-orange); }
+.coach-profile__say { margin: 0; padding: 12px 0 12px 16px; border-left: 3px solid var(--team-orange); display: grid; gap: 4px; }
+.coach-profile__say blockquote { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.45; word-break: keep-all; }
+.coach-form__photo { display: flex; align-items: center; gap: 14px; }
+.coach-form__frame {
+  flex: none;
+  width: 76px;
+  height: 92px;
+  border-radius: 12px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  border: 1px dashed var(--hairline-2);
+}
+.coach-form__frame img { width: 100%; height: 100%; object-fit: cover; }
+.coach-form__say { resize: vertical; min-height: 64px; }
+.field__hint.is-over { color: var(--miss); }
